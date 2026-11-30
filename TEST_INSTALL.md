@@ -11,6 +11,7 @@ The test data lives in its own folder, **`data-test`**. The real data folder, `d
 | `INSTALL-TEST.bat` | First time: checks Node.js, downloads the parts, builds the program, creates the test hub and loads the demo data, then starts it and opens the browser. Takes 5–15 minutes. Safe to run again: existing test data is kept. |
 | `START-TEST.bat` | Every later time: starts the test installation and opens the browser. Close the window to stop it. |
 | `RESET-TEST.bat` | Throws the test data away and loads fresh demo data (no rebuild). Use it to start a test round again from a known state. |
+| `START-NETWORK.bat` | Starts it so that **other computers on the network** can use it too, and shows the address to type on them (for example `http://192.168.1.25:8080`). The first time it offers to open the port in the Windows firewall (needs administrator approval). Uses the real installation (`data`) if there is one, otherwise the test one. |
 
 ### Steps
 
