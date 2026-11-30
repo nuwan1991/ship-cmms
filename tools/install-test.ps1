@@ -41,6 +41,23 @@ function Npm([string[]]$npmArgs, [string]$what) {
   $out | Out-File $log -Append -Encoding utf8
   if ($LASTEXITCODE -ne 0) { Fail $what }
 }
+# Downloads: try up to 3 times (already downloaded parts are kept in npm's cache).
+function NpmRetry([string[]]$npmArgs, [string]$what) {
+  for ($i = 1; $i -le 3; $i++) {
+    & npm.cmd @npmArgs 2>&1 | ForEach-Object { "$_" } | Tee-Object -Variable out | Out-Host
+    $out | Out-File $log -Append -Encoding utf8
+    if ($LASTEXITCODE -eq 0) { return }
+    $text = $out -join "`n"
+    if ($i -lt 3) { Write-Host "    Download failed (try $i of 3); trying again in 10 seconds..." -ForegroundColor Yellow; Start-Sleep 10 }
+  }
+  if ($text -match 'CERT|certificate|LEAF_SIGNATURE|SELF_SIGNED') {
+    Fail ("$what - the secure connection to registry.npmjs.org is not trusted. Usually a company proxy, firewall or antivirus " +
+      'inspects HTTPS, or the Windows clock or certificates are out of date. Check the date and time, run Windows Update, ' +
+      'and ask IT for the proxy''s root certificate (then: npm config set cafile C:\path\to\root.cer). ' +
+      'Or use the already-built folder from the HQ USB drive, which needs no download.')
+  }
+  Fail $what
+}
 
 # 1. Node.js 22
 Step 'Checking Node.js'
@@ -55,17 +72,19 @@ Ok "Node.js $ver"
 $built = (Test-Path (Join-Path $root 'dist\main.js')) -and (Test-Path (Join-Path $root 'web\dist\index.html')) -and (Test-Path (Join-Path $root 'node_modules'))
 if ($built -and -not $Rebuild -and -not $SkipBuild) { Step 'Program is already built; not downloading or building again (use -Rebuild to force)'; $SkipBuild = $true }
 if (-not $SkipBuild) {
+  # Trust the Windows certificate store too, so a company proxy or antivirus that inspects
+  # HTTPS does not cause "unable to verify the first certificate" (Node 22.15+).
+  if ("$env:NODE_OPTIONS" -notmatch 'use-system-ca') { $env:NODE_OPTIONS = ("$env:NODE_OPTIONS --use-system-ca").Trim() }
   Step 'Downloading the program parts (npm ci, 2-10 minutes)'
-  & npm.cmd ci 2>&1 | ForEach-Object { "$_" } | Tee-Object -Variable out | Out-Host
-  $out | Out-File $log -Append -Encoding utf8
-  if ($LASTEXITCODE -ne 0) {
-    Write-Host '    npm ci failed; retrying without building the database part (it comes ready-made for Windows)' -ForegroundColor Yellow
-    Npm @('ci', '--ignore-scripts') 'npm ci --ignore-scripts'
-    Npm @('rebuild', 'esbuild') 'npm rebuild esbuild'
-  }
-  Ok 'program parts'
+  # --ignore-scripts: the database part (better-sqlite3) ships a ready-made Windows binary;
+  # without it npm tries to compile it, which needs Visual Studio. esbuild is set up next.
+  NpmRetry @('ci', '--ignore-scripts') 'npm ci --ignore-scripts'
+  Npm @('rebuild', 'esbuild') 'npm rebuild esbuild'
+  & node -e "new (require('better-sqlite3'))(':memory:').close()" 2>&1 | Out-Host
+  if ($LASTEXITCODE -ne 0) { Fail 'The database part (better-sqlite3) does not load on this computer.' }
+  Ok 'program parts (database part loads)'
   Step 'Downloading the screen parts'
-  Npm @('run', 'web:install') 'npm run web:install'
+  NpmRetry @('run', 'web:install') 'npm run web:install'
   Step 'Building the screens and the server'
   Npm @('run', 'web:build') 'npm run web:build'
   Npm @('run', 'build:server') 'npm run build:server'

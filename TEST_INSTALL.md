@@ -24,6 +24,13 @@ The test data lives in its own folder, **`data-test`**. The real data folder, `d
 
 Each step is written to `install-test.log` in the program folder. If something fails, the window says **FAILED** and what to do; send the window photo and that log file to HQ.
 
+### If the download fails
+
+| What you see | What to do |
+|---|---|
+| `gyp ERR! find VS` / "Could not find any Visual Studio installation" | Harmless with this script: it does not compile the database part (it comes ready-made). Get the latest `tools\install-test.ps1` if you still see it. |
+| `UNABLE_TO_VERIFY_LEAF_SIGNATURE`, "unable to verify the first certificate", `SELF_SIGNED_CERT_IN_CHAIN` | The computer does not trust the secure connection to the npm download site. The script already retries 3 times and trusts the Windows certificate store. Check the date and time, run Windows Update (very old Windows 10 versions lack current certificates), then double-click `INSTALL-TEST.bat` again. Behind a company proxy or antivirus that inspects HTTPS, ask IT for its root certificate and run `npm config set cafile C:\path\to\root.cer`. Never turn certificate checking off. Or use the already-built folder from the HQ USB drive: no download needed. |
+
 ### Options (PowerShell)
 
 Open PowerShell in `C:\ship-cmms` and run, for example:
