@@ -90,6 +90,12 @@ if (-not $SkipBuild) {
   Npm @('run', 'build:server') 'npm run build:server'
   Ok 'built'
 } elseif (-not (Test-Path (Join-Path $root 'dist\main.js'))) { Fail 'The program is not built yet; run without -SkipBuild.' }
+# A folder built on another computer (e.g. the ready-made pendrive package) may lack the Windows
+# command links in node_modules\.bin; npm recreates them without downloading anything.
+if (-not (Test-Path (Join-Path $root 'node_modules\.bin\tsx.cmd'))) {
+  Step 'Setting up the program commands for Windows (no download)'
+  Npm @('rebuild', '--ignore-scripts', '--offline') 'npm rebuild --ignore-scripts --offline'
+}
 
 # 3. Test data folder
 $env:CMMS_DATA_DIR = $dataDir
