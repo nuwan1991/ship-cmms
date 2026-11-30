@@ -1,2 +1,5 @@
 # Migration files are checksummed; keep them LF on every checkout (DECISIONS D77).
 *.sql text eol=lf
+# Windows scripts must have CRLF line endings, also in the GitHub ZIP.
+*.bat text eol=crlf
+*.ps1 text eol=crlf

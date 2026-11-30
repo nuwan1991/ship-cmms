@@ -4,6 +4,8 @@ Offline-first computerized maintenance management for a navy fleet. Every ship (
 
 **Installing on a ship computer? Follow [SHIP_INSTALL.md](SHIP_INSTALL.md)** — step by step for ship's staff, with download links, a test checklist and an AI help prompt.
 
+**Trying it out or final testing on a new computer? Double-click `INSTALL-TEST.bat` — see [TEST_INSTALL.md](TEST_INSTALL.md)** (separate test installation with demo data).
+
 **Start here: [Architecture in diagrams](ARCHITECTURE_DIAGRAMS.md)** — fleet topology, inside an installation, modules, request flow, synchronization, maintenance workflow, data model and deployment options.
 
 ## Documents
@@ -18,6 +20,7 @@ Offline-first computerized maintenance management for a navy fleet. Every ship (
 | [DATA_DICTIONARY.md](DATA_DICTIONARY.md) | Tables per module |
 | [CONTRACTS.md](CONTRACTS.md) | Shared shapes and API conventions |
 | [DECISIONS.md](DECISIONS.md) | Design decisions and their reasons |
+| [TEST_INSTALL.md](TEST_INSTALL.md) | One-click test installation with demo data on a new computer, and the verification checklist |
 | [OPERATIONS.md](OPERATIONS.md) | Install, run, back up, restore, upgrade, join a ship |
 | [SHIP_INSTALL.md](SHIP_INSTALL.md) | Step-by-step fresh install on a Windows ship computer, for ship staff, with test checklist and AI help prompt |
 | [USER_GUIDE.md](USER_GUIDE.md) | Using the screens |
