@@ -13,6 +13,7 @@ import { unitAndDescendants, unitTree } from './queries.js';
 import { parse } from './schemas.js';
 import { visibility } from './scope.js';
 import { commandScope } from './service.js';
+import { getSetting, setSetting } from './supply.js';
 
 const A = 'ofc_attendance';
 export const ATTENDANCE_STATUSES = ['present', 'late', 'leave', 'sick', 'duty', 'course', 'absent', 'off'] as const;
@@ -29,8 +30,8 @@ export const MarkInput = z.strictObject({
   commandId: z.uuid(), date: LocalDate,
   entries: z.array(z.strictObject({ personId: z.uuid(), status: z.enum(ATTENDANCE_STATUSES), remarks: z.string().trim().max(300).nullable().optional() })).min(1).max(500),
 });
-/** Personnel categories for the summary, from the person's rank (see rankCategory). */
-export const PERSON_CATEGORIES = ['officer', 'senior', 'junior'] as const;
+/** Personnel categories for the summary. Each rank is put in one by the office's rank list (an office setting). */
+export const PERSON_CATEGORIES = ['senior_officer', 'officer', 'senior_sailor', 'junior_sailor', 'unclassified'] as const;
 export type PersonCategory = (typeof PERSON_CATEGORIES)[number];
 export const SummaryQuery = z.strictObject({
   commandId: z.uuid(), from: LocalDate.optional(), to: LocalDate.optional(), date: LocalDate.optional(),
@@ -38,19 +39,55 @@ export const SummaryQuery = z.strictObject({
   category: z.enum(PERSON_CATEGORIES).optional(),
 });
 
-const OFFICER_RANKS = new Set(['ADM', 'VADM', 'RADM', 'CDRE', 'CAPT', 'CDR', 'LCDR', 'LT', 'SLT', 'ASLT', 'MID', 'ACTSLT']);
-const SENIOR_RATES = new Set(['MCPO', 'MCA', 'FCPO', 'CPO', 'CA', 'PO']);
+export interface RankEntry { rank: string; category: Exclude<PersonCategory, 'unclassified'> }
 /**
- * Officer, senior sailor or junior sailor from the rank as written in the personnel register, e.g. "LCDR (L)", "CPO (RL)",
- * "REA II", "LREM". Officers: commissioned ranks. Senior sailors: petty officers and above, and artificers (EA, REA ...).
- * Everyone else (leading rates and below, or no rank) is a junior sailor.
+ * The starting rank list: Commander and above are senior officers, other commissioned ranks officers, Petty Officer and
+ * above senior sailors, leading rates and below junior sailors. Artificer rates are left out on purpose (unclassified)
+ * until the office decides where they belong.
  */
-export function rankCategory(rank: string | null | undefined): PersonCategory {
-  const r = String(rank ?? '').toUpperCase().replace(/\(.*?\)/g, ' ').replace(/^A\//, '').trim();
-  const first = r.split(/\s+/)[0] ?? '';
-  if (OFFICER_RANKS.has(first.replace(/[^A-Z]/g, ''))) return 'officer';
-  if (SENIOR_RATES.has(first) || /^[A-Z]{0,2}EA$/.test(first)) return 'senior';
-  return 'junior';
+export const DEFAULT_RANKS: readonly RankEntry[] = [
+  ...['ADM', 'VADM', 'RADM', 'CDRE', 'CAPT', 'CDR'].map((rank) => ({ rank, category: 'senior_officer' as const })),
+  ...['LCDR', 'LT', 'SLT', 'ASLT', 'MID'].map((rank) => ({ rank, category: 'officer' as const })),
+  ...['MCPO', 'FCPO', 'CPO', 'PO'].map((rank) => ({ rank, category: 'senior_sailor' as const })),
+  ...['LS', 'LREM', 'LEM', 'LME', 'LTA', 'LWTR', 'LSTD', 'LCK', 'AB', 'OS', 'REM', 'EM', 'ME', 'TA', 'WTR', 'STD', 'CK', 'SEA', 'RECRUIT'].map((rank) => ({ rank, category: 'junior_sailor' as const })),
+];
+const RANK_KEY = 'rank_categories';
+/** "LCDR (L)" -> "LCDR", "a/ cpo (rl)" -> "CPO", "REA  II" -> "REA II". */
+export const normalizeRank = (rank: string | null | undefined): string =>
+  String(rank ?? '').toUpperCase().replace(/\(.*?\)/g, ' ').replace(/^A\//, '').replace(/[^A-Z0-9/ ]/g, ' ').replace(/\s+/g, ' ').trim();
+
+/** The category of a rank: an exact entry ("REA II") first, then the rank without its grade ("REA"); otherwise unclassified. */
+export function rankCategory(rank: string | null | undefined, list: readonly RankEntry[] = DEFAULT_RANKS): PersonCategory {
+  const r = normalizeRank(rank);
+  if (!r) return 'unclassified';
+  const map = new Map(list.map((e) => [normalizeRank(e.rank), e.category]));
+  return map.get(r) ?? map.get(r.split(' ')[0]!) ?? 'unclassified';
+}
+
+export const RankList = z.strictObject({
+  ranks: z.array(z.strictObject({ rank: z.string().trim().min(1).max(40), category: z.enum(['senior_officer', 'officer', 'senior_sailor', 'junior_sailor']) })).max(300),
+});
+export const rankList = (a: Actor, commandId: string): RankEntry[] => getSetting(a, commandId, RANK_KEY, [...DEFAULT_RANKS]);
+/** The rank list and the ranks in the personnel register it does not cover yet. */
+export function rankSettings(a: Actor, commandId: string) {
+  authorize(a, perm('attendance', 'view'), commandScope(commandId));
+  const list = rankList(a, commandId);
+  const used = a.wctx.db.prepare(`SELECT p.rank, COUNT(*) AS n FROM ofc_person p WHERE ${activeStaffSql} GROUP BY p.rank`).all(commandId) as Array<{ rank: string | null; n: number }>;
+  const unclassified = new Map<string, number>();
+  for (const u of used) if (rankCategory(u.rank, list) === 'unclassified') { const k = normalizeRank(u.rank) || '(no rank)'; unclassified.set(k, (unclassified.get(k) ?? 0) + u.n); }
+  return { ranks: list, unclassified: [...unclassified].map(([rank, people]) => ({ rank, people })).sort((x, y) => x.rank.localeCompare(y.rank)) };
+}
+export function setRankList(a: Actor, commandId: string, input: unknown) {
+  const v = parse(RankList, input);
+  const seen = new Set<string>();
+  const ranks = v.ranks.map((e) => ({ rank: normalizeRank(e.rank), category: e.category }));
+  for (const e of ranks) {
+    if (!e.rank) throw new AppError('VALIDATION_FAILED', 'A rank is empty');
+    if (seen.has(e.rank)) throw new AppError('VALIDATION_FAILED', `Rank ${e.rank} appears twice`);
+    seen.add(e.rank);
+  }
+  setSetting(a, commandId, RANK_KEY, ranks);
+  return rankSettings(a, commandId);
 }
 
 /** Units the user may work with: everything with ofc.scope.all, otherwise their own unit, the units they lead, and below. */
@@ -150,10 +187,11 @@ export function attendanceSummary(a: Actor, input: unknown) {
   const kids = new Map<string, string[]>();
   for (const u of tree) if (u.parent_id) kids.set(u.parent_id as string, [...(kids.get(u.parent_id as string) ?? []), u.id as string]);
   const vis = visibleUnits(a, q.commandId);
+  const ranks = rankList(a, q.commandId);
 
   /** Own and rolled-up figures per unit for the people a category filter lets through. */
   const tally = (only: PersonCategory | undefined) => {
-    const keep = (rank: string | null) => !only || rankCategory(rank) === only;
+    const keep = (rank: string | null) => !only || rankCategory(rank, ranks) === only;
     const own = new Map<string, Counts>(tree.map((u) => [u.id as string, emptyCounts()]));
     const activeUnit = new Map<string, string | null>();
     for (const p of staff) {
@@ -204,7 +242,7 @@ export function attendanceSummary(a: Actor, input: unknown) {
       own: main.own.get(u.id as string), total: main.sum(u.id as string),
     })),
     office: vis ? null : main.seen,
-    /** Officers, senior sailors and junior sailors across everything the user may see. */
+    /** Each personnel category (by rank) across everything the user may see. */
     byCategory: Object.fromEntries(PERSON_CATEGORIES.map((c) => [c, tally(c).seen])) as Record<PersonCategory, Counts>,
   };
 }

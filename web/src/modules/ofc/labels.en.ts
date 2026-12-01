@@ -173,7 +173,11 @@ export const ofcLabelsEn: Record<string, string> = {
   'ofc.att.with_below': 'Include units below (workshops into section, sections into department)', 'ofc.att.summary_title': 'Attendance summary',
   'ofc.att.hint_day': 'Figures are people for the day.', 'ofc.att.hint_mandays': 'Figures are man-days over {n} days.',
   'ofc.att.hint_rollup': 'Each row includes the units under it.', 'ofc.att.hint_own': "Each row shows only the unit's own people.",
-  'ofc.att.category': 'Personnel', 'ofc.att.by_category': 'By officers, senior sailors and junior sailors',
-  'ofc.att.cat.all': 'Everyone', 'ofc.att.cat.officer': 'Officers', 'ofc.att.cat.senior': 'Senior sailors', 'ofc.att.cat.junior': 'Junior sailors',
+  'ofc.att.category': 'Personnel', 'ofc.att.by_category': 'By senior officers, officers, senior sailors and junior sailors',
+  'ofc.att.cat.all': 'Everyone', 'ofc.att.cat.senior_officer': 'Senior officers', 'ofc.att.cat.officer': 'Officers',
+  'ofc.att.cat.senior_sailor': 'Senior sailors', 'ofc.att.cat.junior_sailor': 'Junior sailors', 'ofc.att.cat.unclassified': 'Rank not classified',
+  'ofc.att.ranks_button': 'Rank categories', 'ofc.att.ranks_title': 'Rank categories', 'ofc.att.rank': 'Rank', 'ofc.att.add_rank': 'Add rank',
+  'ofc.att.ranks_hint': 'Which rank counts as a senior officer, officer, senior sailor or junior sailor in the attendance summary. Write the rank without its branch, e.g. CPO, REA or REA I. A rank with its grade (REA I) is used before the rank alone (REA). Ranks not in this list are shown as "Rank not classified".',
+  'ofc.att.ranks_missing': 'Ranks in the personnel register not in this list yet (people):',
   'ofc.att.col_unit': 'Unit', 'ofc.att.col_strength': 'Strength', 'ofc.att.col_at_work': 'At work', 'ofc.att.office_total': 'Whole office',
 };

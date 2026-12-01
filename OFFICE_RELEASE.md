@@ -1,5 +1,13 @@
 # OFFICE RELEASE NOTES: SLE (E&T) II – North
 
+## Version 1.3, 2 Dec 2026
+
+| Area | Change |
+|---|---|
+| Attendance summary by rank | The summary also shows **senior officers, officers, senior sailors and junior sailors** separately, and the **Personnel** choice limits the whole summary to one of them |
+| Rank categories (setting) | **Attendance → Summary → Rank categories** (needs `ofc.settings.update`). Each rank is put in a category; a rank with its grade (REA I) is used before the rank alone (REA). Starting list: CDR and above senior officers, other commissioned ranks officers, PO and above senior sailors, leading rates and below junior sailors. Artificer rates (MCA, CA, EA, REA …) are left *not classified* until the office decides; the screen lists every register rank not yet covered |
+| Data | Stored as the office setting `rank_categories`; no new table |
+
 ## Version 1.2, 23 Nov 2026
 
 | Area | Change |

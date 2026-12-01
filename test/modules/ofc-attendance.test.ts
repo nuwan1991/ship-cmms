@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { makeActor } from '../../src/modules/m15-office/actor.js';
-import { attendanceSheet, attendanceSummary, markAttendance, rankCategory } from '../../src/modules/m15-office/attendance.js';
+import { attendanceSheet, attendanceSummary, markAttendance, rankCategory, rankSettings, setRankList } from '../../src/modules/m15-office/attendance.js';
 import { addDays, todayLocal } from '../../src/modules/m15-office/common.js';
 import { addDutyPeriod, createPerson, updatePerson } from '../../src/modules/m15-office/persons.js';
 import { createUnit } from '../../src/modules/m15-office/service.js';
@@ -87,16 +87,20 @@ describe('M15 daily attendance', () => {
     expect(attendanceSummary(o.oic, { commandId: o.C, date: today }).units.find((u) => u.id === o.units.fw)!.total.strength).toBe(0);
   });
 
-  it('classifies ranks as officers, senior sailors and junior sailors', () => {
+  it('puts each rank in a category from the rank list; artificers stay unclassified by default', () => {
     const cases: Array<[string | null, string]> = [
-      ['CAPT (L)', 'officer'], ['LCDR (L)', 'officer'], ['LT (L)', 'officer'], ['SLT', 'officer'],
-      ['MCA (RL)', 'senior'], ['FCPO', 'senior'], ['CPO (RL)', 'senior'], ['CA (L)', 'senior'], ['PO', 'senior'], ['REA I', 'senior'], ['EA III', 'senior'],
-      ['LREM', 'junior'], ['LEM', 'junior'], ['REM II', 'junior'], ['EM I', 'junior'], ['LTA', 'junior'], ['TA I', 'junior'], ['WTR I', 'junior'], [null, 'junior'],
+      ['CAPT (L)', 'senior_officer'], ['CDR (L)', 'senior_officer'], ['LCDR (L)', 'officer'], ['LT (L)', 'officer'], ['SLT', 'officer'],
+      ['FCPO', 'senior_sailor'], ['CPO (RL)', 'senior_sailor'], ['PO (LR)', 'senior_sailor'],
+      ['LREM', 'junior_sailor'], ['LEM', 'junior_sailor'], ['REM II', 'junior_sailor'], ['EM I', 'junior_sailor'], ['LTA', 'junior_sailor'], ['TA I', 'junior_sailor'], ['WTR I', 'junior_sailor'],
+      ['MCA (RL)', 'unclassified'], ['CA (L)', 'unclassified'], ['REA I', 'unclassified'], ['EA III', 'unclassified'], [null, 'unclassified'],
     ];
     for (const [rank, cat] of cases) expect([rank, rankCategory(rank)]).toEqual([rank, cat]);
+    // an exact grade wins over the rank without its grade
+    const list = [{ rank: 'REA', category: 'junior_sailor' as const }, { rank: 'REA I', category: 'senior_sailor' as const }];
+    expect([rankCategory('REA I', list), rankCategory('REA II', list)]).toEqual(['senior_sailor', 'junior_sailor']);
   });
 
-  it('splits the summary by officers, senior sailors and junior sailors, and filters to one of them', () => {
+  it('splits the summary by rank category, filters to one, and follows the office rank list', () => {
     const o = office();
     const R = (id: string, rank: string) => updatePerson(o.oic, id, { expectedVersion: 1, rank });
     R(o.people.off, 'LCDR (L)'); R(o.people.ss, 'CPO'); R(o.people.r1, 'REA II');
@@ -107,12 +111,21 @@ describe('M15 daily attendance', () => {
     ] });
     const s = attendanceSummary(o.oic, { commandId: o.C, date: today });
     expect(s.byCategory.officer).toMatchObject({ strength: 1, present: 1, notMarked: 0 });
-    expect(s.byCategory.senior).toMatchObject({ strength: 2, present: 1, leave: 1 });
-    expect(s.byCategory.junior).toMatchObject({ strength: 4, present: 1, sick: 1, notMarked: 2 });
-    const juniors = attendanceSummary(o.oic, { commandId: o.C, date: today, category: 'junior' });
+    expect(s.byCategory.senior_sailor).toMatchObject({ strength: 1, present: 1 });
+    expect(s.byCategory.unclassified).toMatchObject({ strength: 1, leave: 1 });
+    expect(s.byCategory.junior_sailor).toMatchObject({ strength: 4, present: 1, sick: 1, notMarked: 2 });
+    const juniors = attendanceSummary(o.oic, { commandId: o.C, date: today, category: 'junior_sailor' });
     expect(juniors.units.find((u) => u.id === o.units.pabx)!.total).toMatchObject({ strength: 2, present: 1, sick: 1 });
     expect(juniors.office).toMatchObject({ strength: 4 });
+
+    // the office says where artificers go; the register's unclassified ranks are listed until then
+    expect(rankSettings(o.oic, o.C).unclassified).toEqual([{ rank: 'REA II', people: 1 }]);
+    setRankList(o.oic, o.C, { ranks: [...rankSettings(o.oic, o.C).ranks, { rank: 'rea', category: 'senior_sailor' }] });
+    expect(rankSettings(o.oic, o.C).unclassified).toEqual([]);
+    expect(attendanceSummary(o.oic, { commandId: o.C, date: today }).byCategory.senior_sailor).toMatchObject({ strength: 2, leave: 1 });
+    expect(codeOf(() => setRankList(o.oic, o.C, { ranks: [{ rank: 'PO', category: 'senior_sailor' }, { rank: 'po', category: 'junior_sailor' }] }))).toBe('VALIDATION_FAILED');
+    expect(codeOf(() => setRankList(o.as('u-x', 'ofc.settings.update'), o.C, { ranks: [] }))).toBe('FORBIDDEN');
     // the PABX in-charge sees the split for PABX only
-    expect(attendanceSummary(o.ss, { commandId: o.C, date: today }).byCategory.senior).toMatchObject({ strength: 1, present: 1 });
+    expect(attendanceSummary(o.ss, { commandId: o.C, date: today }).byCategory.senior_sailor).toMatchObject({ strength: 1, present: 1 });
   });
 });

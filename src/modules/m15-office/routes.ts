@@ -26,7 +26,7 @@ import { writeXlsx, XLSX_TYPE } from '../m11-excel/index.js';
 import { importCorrespondence, importEquipment, importPersons } from './imports.js';
 import { dashboard, REPORTS, reportSheets, runReport } from './reports.js';
 import { bulkDemands, createDemand, listDemands, setStage, setSupplyStages, supplyStages, updateDemand } from './supply.js';
-import { attendanceSheet, attendanceSummary, markAttendance } from './attendance.js';
+import { attendanceSheet, attendanceSummary, markAttendance, rankSettings, setRankList } from './attendance.js';
 
 export const OFC_API_PREFIX = '/api/v1/office';
 
@@ -195,6 +195,9 @@ export function mountOfficeRoutes(ctx: AppContext, app: FastifyInstance): void {
   app.get(`${base}/attendance/sheet`, async (req) => attendanceSheet(actorFromRequest(ctx, req), req.query));
   app.post(`${base}/attendance`, async (req) => markAttendance(actorFromRequest(ctx, req), req.body));
   app.get(`${base}/attendance/summary`, async (req) => attendanceSummary(actorFromRequest(ctx, req), req.query));
+  // which rank is a senior officer, officer, senior sailor or junior sailor (an office setting)
+  app.get(`${base}/settings/rank-categories`, async (req) => rankSettings(actorFromRequest(ctx, req), cmdQuery(req.query)));
+  app.put(`${base}/settings/rank-categories`, async (req) => setRankList(actorFromRequest(ctx, req), cmdQuery(req.query), req.body));
 
   // ---- supply demands
   app.get(`${base}/supply`, async (req) => { const r = listDemands(actorFromRequest(ctx, req), req.query); return { total: r.total, stages: r.stages, items: r.items.map(toApi) }; });

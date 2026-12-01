@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { api, type ApiError, type Rec } from '../../platform/api';
 import { t } from '../../platform/i18n';
 import { can } from '../../platform/permissions';
-import { ErrorNotice } from '../../platform/ui';
+import { ErrorNotice, Modal } from '../../platform/ui';
 import { OFC, OfficePicker, todayIso, useGet, useMe, useOffice } from './binding';
 
 export const ATT_STATUSES = ['present', 'late', 'leave', 'sick', 'duty', 'course', 'absent', 'off'] as const;
@@ -17,8 +17,69 @@ interface SheetRow { personId: string; rank: string | null; name: string; servic
 interface Sheet { date: string; unit: Rec; canRecord: boolean; future: boolean; rows: SheetRow[] }
 type Counts = Record<Status, number> & { strength: number; marked: number; notMarked: number; atWork: number };
 interface SummaryUnit { id: string; code: string; name: string; level: string; depth: number; path: string; own: Counts; total: Counts }
-export const PERSON_CATEGORIES = ['officer', 'senior', 'junior'] as const;
+export const PERSON_CATEGORIES = ['senior_officer', 'officer', 'senior_sailor', 'junior_sailor', 'unclassified'] as const;
 type Category = (typeof PERSON_CATEGORIES)[number];
+const RANK_CATEGORIES = PERSON_CATEGORIES.filter((c) => c !== 'unclassified');
+interface RankEntry { rank: string; category: Category }
+interface RankSettings { ranks: RankEntry[]; unclassified: Array<{ rank: string; people: number }> }
+
+/** The office's rank list: which rank is a senior officer, officer, senior sailor or junior sailor. */
+function RankEditor({ commandId, onClose, onSaved }: { commandId: string; onClose(): void; onSaved(): void }) {
+  const [rows, setRows] = useState<RankEntry[] | null>(null);
+  const [missing, setMissing] = useState<RankSettings['unclassified']>([]);
+  const [error, setError] = useState<ApiError | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    api<RankSettings>('GET', `${OFC}/settings/rank-categories?commandId=${commandId}`).then((r) => { setRows(r.ranks); setMissing(r.unclassified); }, setError);
+  }, [commandId]);
+  const set = (i: number, patch: Partial<RankEntry>) => setRows((p) => p!.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  async function save() {
+    setBusy(true); setError(null);
+    try {
+      const r = await api<RankSettings>('PUT', `${OFC}/settings/rank-categories?commandId=${commandId}`, { ranks: rows!.filter((x) => x.rank.trim() && x.category !== 'unclassified') });
+      setRows(r.ranks); setMissing(r.unclassified); onSaved();
+    } catch (e) { setError(e as ApiError); } finally { setBusy(false); }
+  }
+  return (
+    <Modal title={t('ofc.att.ranks_title')} onClose={onClose} wide>
+      <p className="hint">{t('ofc.att.ranks_hint')}</p>
+      <ErrorNotice error={error} />
+      {missing.length ? (
+        <div className="banner info">
+          {t('ofc.att.ranks_missing')}{' '}
+          {missing.map((m) => (
+            <button key={m.rank} type="button" disabled={m.rank === '(no rank)'} onClick={() => { setRows((p) => [...(p ?? []), { rank: m.rank, category: 'junior_sailor' }]); setMissing((p) => p.filter((x) => x.rank !== m.rank)); }}>
+              + {m.rank} ({m.people})
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {rows ? (
+        <div className="table-wrap">
+          <table>
+            <thead><tr><th scope="col">{t('ofc.att.rank')}</th><th scope="col">{t('ofc.att.category')}</th><th scope="col" /></tr></thead>
+            <tbody>
+              {rows.map((r, i) => (
+                <tr key={i}>
+                  <td><input aria-label={t('ofc.att.rank')} value={r.rank} maxLength={40} onChange={(e) => set(i, { rank: e.target.value.toUpperCase() })} /></td>
+                  <td><select aria-label={t('ofc.att.category')} value={r.category} onChange={(e) => set(i, { category: e.target.value as Category })}>
+                    {RANK_CATEGORIES.map((c) => <option key={c} value={c}>{t(`ofc.att.cat.${c}`)}</option>)}
+                  </select></td>
+                  <td><button type="button" className="link-danger" onClick={() => setRows((p) => p!.filter((_, j) => j !== i))}>{t('common.remove')}</button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
+      <div className="form-actions">
+        <button type="button" onClick={() => setRows((p) => [...(p ?? []), { rank: '', category: 'junior_sailor' }])}>{t('ofc.att.add_rank')}</button>
+        <button type="button" onClick={onClose}>{t('common.cancel')}</button>
+        <button type="button" className="primary" disabled={!rows || busy} onClick={() => void save()}>{t('common.save')}</button>
+      </div>
+    </Modal>
+  );
+}
 interface Summary { from: string; to: string; days: number; units: SummaryUnit[]; office: Counts | null; byCategory?: Record<Category, Counts> }
 
 /** At-work share of the marked man-days, as a whole percentage ("—" when nothing is marked). */
@@ -176,6 +237,7 @@ function SummaryView({ commandId }: { commandId: string }) {
   const [to, setTo] = useState(todayIso());
   const [withBelow, setWithBelow] = useState(true);
   const [category, setCategory] = useState<Category | ''>('');
+  const [editRanks, setEditRanks] = useState(false);
   const s = useGet<Summary>(`${OFC}/attendance/summary`, { commandId, from, to: to < from ? from : to, ...(category ? { category } : {}) });
   const d = s.data;
   const cols: Array<keyof Counts> = ['strength', ...ATT_STATUSES, 'notMarked'];
@@ -197,8 +259,10 @@ function SummaryView({ commandId }: { commandId: string }) {
           {PERSON_CATEGORIES.map((c) => <option key={c} value={c}>{t(`ofc.att.cat.${c}`)}</option>)}
         </select></label>
         <label className="check"><input type="checkbox" checked={withBelow} onChange={(e) => setWithBelow(e.target.checked)} /> {t('ofc.att.with_below')}</label>
+        {can('ofc.settings.update') ? <button onClick={() => setEditRanks(true)}>{t('ofc.att.ranks_button')}</button> : null}
         <button className="primary" onClick={() => window.print()} disabled={!d}>{t('ofc.act.print_pdf')}</button>
       </div>
+      {editRanks ? <RankEditor commandId={commandId} onClose={() => setEditRanks(false)} onSaved={() => s.reload()} /> : null}
       <ErrorNotice error={s.error} />
       {d ? (
         <>
