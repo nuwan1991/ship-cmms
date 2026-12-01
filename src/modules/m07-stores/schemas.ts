@@ -37,6 +37,7 @@ export const CompatibilityCreate = z.strictObject({ partId: Uuid, classification
 
 export const LocationCreate = z.strictObject({
   code: Code, name: Name, kind: z.enum(['store', 'locker', 'workshop', 'other']).default('store'), siteId: Uuid.nullable().optional(), orgLocationId: Uuid.nullable().optional(),
+  status: ActiveStatus.optional(),
 });
 export const LocationUpdate = z.strictObject({ expectedVersion: Version, name: Name.optional(), kind: z.enum(['store', 'locker', 'workshop', 'other']).optional(), orgLocationId: Uuid.nullable().optional(), status: ActiveStatus.optional() });
 

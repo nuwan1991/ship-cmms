@@ -113,7 +113,7 @@ export function createLocation(a: Actor, input: unknown): Row {
   if (b.orgLocationId && getOrgLocation(db, b.orgLocationId)?.siteId !== (b.siteId ?? null)) {
     throw new AppError('VALIDATION_FAILED', 'The physical compartment must belong to the same ship or workshop', { fields: ['orgLocationId'] });
   }
-  return guard(() => toApi(createRecord(a.wctx, 'stk.location', { home_scope_id: b.siteId ?? null, code: b.code, name: b.name, kind: b.kind, org_location_id: b.orgLocationId ?? null, status: 'active' })));
+  return guard(() => toApi(createRecord(a.wctx, 'stk.location', { home_scope_id: b.siteId ?? null, code: b.code, name: b.name, kind: b.kind, org_location_id: b.orgLocationId ?? null, status: b.status ?? 'active' })));
 }
 export function updateLocation(a: Actor, id: string, input: unknown): Row {
   const { expectedVersion, ...rest } = S.parse(S.LocationUpdate, input);
