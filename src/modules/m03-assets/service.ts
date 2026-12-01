@@ -7,7 +7,7 @@ import { toSnake } from '../../platform/canonical.js';
 import type { ScopeRef } from '../../platform/contracts.js';
 import type { Db } from '../../platform/db/open.js';
 import { AppError } from '../../platform/errors.js';
-import { nextNumber } from '../../platform/ranges.js';
+import { nextNumber, registerSequence } from '../../platform/ranges.js';
 import { createRecord, tombstoneRecord, updateRecord } from '../../platform/records.js';
 import { resolveParty } from '../m01-organization/index.js';
 import { authorize, withReason, type Actor } from './actor.js';
@@ -20,6 +20,7 @@ type Values = Record<string, unknown>;
 type CrudNoun = Exclude<AstNoun, 'asset_movement'>;
 
 export const EQUIPMENT_TAG_SEQUENCE = 'equipment_tag';
+registerSequence(EQUIPMENT_TAG_SEQUENCE, 'SLN-EQ', 'Permanent equipment tag');
 const LEVELS = ['system', 'equipment_group', 'equipment', 'component'] as const;
 
 const blocked = (message: string, details?: Values) => new AppError('WORKFLOW_BLOCKED', message, details);

@@ -71,7 +71,7 @@ npm run seed:demo-stores
 npm run ops -- integrity
 npm start
 ```
-The order matters: organization first, then the number ranges, then assets, survey, work, planned maintenance and stores.
+The order matters: organization first, then the number setup commands (optional since D78; they also load the defect categories), then assets, survey, work, planned maintenance and stores.
 
 ## Verification checklist
 

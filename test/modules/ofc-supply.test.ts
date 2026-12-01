@@ -15,7 +15,7 @@ describe('M15 supply demands', () => {
     const C = env.commandId;
     const wo = createWorkOrder(a, { commandId: C, title: 'Radar repair' });
     const d = createDemand(a, { commandId: C, supplyRef: 'LG/2026/551', item: 'Display PSU board', quantity: 1, workOrderId: wo.id, demandDate: addDays(today, -20), expectedDate: addDays(today, -1) });
-    expect(d).toMatchObject({ ref_no: 'SUP-00001', stage: 'Demand raised', closed: 0 });
+    expect(d).toMatchObject({ ref_no: 'SUP-HQ-00001', stage: 'Demand raised', closed: 0 });
     expect(codeOf(() => createDemand(a, { commandId: C, supplyRef: 'LG/2026/551', item: 'x' }))).toBe('DUPLICATE');
     expect(listDemands(a, { commandId: C, view: 'overdue' }).total).toBe(1);
     expect(codeOf(() => setStage(a, d.id as string, { expectedVersion: 1, stage: 'Lost in space' }))).toBe('VALIDATION_FAILED');

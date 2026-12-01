@@ -7,7 +7,7 @@ import { toSnake } from '../../platform/canonical.js';
 import type { ScopeRef } from '../../platform/contracts.js';
 import type { Db } from '../../platform/db/open.js';
 import { AppError } from '../../platform/errors.js';
-import { nextNumber } from '../../platform/ranges.js';
+import { nextNumber, registerSequence } from '../../platform/ranges.js';
 import { appendEvent, createRecord, tombstoneRecord, updateRecord, writeAudit } from '../../platform/records.js';
 import { nowUtc } from '../../platform/time.js';
 import { resolveParty } from '../m01-organization/index.js';
@@ -21,6 +21,9 @@ import { resolveDefectCategory } from './categories.js';
 export const WORK_ORDER_SEQUENCE = 'work_order_no';
 export const REPAIR_CASE_SEQUENCE = 'repair_case_no';
 export const DEFECT_SEQUENCE = 'defect_no';
+registerSequence(WORK_ORDER_SEQUENCE, 'SLN-WO', 'Work order number');
+registerSequence(REPAIR_CASE_SEQUENCE, 'SLN-RC', 'Repair case number');
+registerSequence(DEFECT_SEQUENCE, 'SLN-DF', 'Defect number');
 
 const blocked = (message: string, details?: Record<string, unknown>) => new AppError('WORKFLOW_BLOCKED', message, details);
 const missing = (what: string, id: unknown) => new AppError('DEPENDENCY_MISSING', `${what} ${String(id)} does not exist on this installation`, { entity: what, id });

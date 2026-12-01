@@ -56,7 +56,8 @@ export interface ProvisioningPackage {
 
 export const ProvisionInput = z.strictObject({
   kind: z.enum(['command', 'ship', 'workshop']),
-  code: z.string().regex(/^[A-Z0-9][A-Z0-9_-]{1,19}$/, 'Code is 2-20 capitals, digits, - or _'),
+  // The code becomes part of every number the installation issues (D78), so it is short and plain.
+  code: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{2,5}$/, 'Code is 2-5 capital letters or digits, e.g. NNC, UTH or P625'),
   name: z.string().trim().min(1).max(160),
   scopes: z.array(z.strictObject({ kind: z.enum(['command', 'ship', 'workshop', 'department']), id: z.uuid() })).max(200).default([]),
   includeUnscopedHub: z.boolean().default(true),

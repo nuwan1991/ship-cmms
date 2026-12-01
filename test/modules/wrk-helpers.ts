@@ -1,6 +1,8 @@
 import { register } from '../../src/modules/m05-work/index.js';
 import type { WrkActor } from '../../src/modules/m05-work/index.js';
-import { ensureWorkSequences, grantWorkRanges } from '../../src/modules/m05-work/seed.js';
+import { ensureWorkSequences } from '../../src/modules/m05-work/seed.js';
+import { DEFECT_SEQUENCE, REPAIR_CASE_SEQUENCE, WORK_ORDER_SEQUENCE } from '../../src/modules/m05-work/service.js';
+import { exhaustNumbers } from '../helpers.js';
 import { uuidv7 } from '../../src/platform/ids.js';
 import type { ApprovalPort } from '../../src/platform/ports.js';
 import { makeAstEnv, type AstEnv } from './ast-helpers.js';
@@ -44,8 +46,8 @@ export function makeWrkEnv(opts: { devAuth?: boolean; hubWork?: number; hubRange
   const env = makeAstEnv(opts);
   register(env.ctx, env.app);
   ensureWorkSequences(env.hubActor().wctx);
-  const grantWork = (installationId: string, size: number) => grantWorkRanges(env.hubActor().wctx, installationId, size);
-  if (opts.hubWork !== 0) grantWork(env.hub.installationId, opts.hubWork ?? 50);
+  const grantWork = (installationId: string, size: number) => { for (const s of [DEFECT_SEQUENCE, REPAIR_CASE_SEQUENCE, WORK_ORDER_SEQUENCE]) exhaustNumbers(env.ctx.db, installationId, s, size); };
+  if (opts.hubWork !== undefined) grantWork(env.hub.installationId, opts.hubWork);
   return {
     ...env,
     asHub: (approvals) => ({ ...env.hubActor(), ...(approvals ? { approvals } : {}) }),

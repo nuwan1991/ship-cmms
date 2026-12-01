@@ -55,9 +55,9 @@ describe('M15 office foundation', () => {
   it('issues office reference numbers and defines roles only from declared permissions', () => {
     const env = makeOfcEnv();
     const w = env.hubActor().wctx;
-    expect(nextRef(w, 'ofc_task')).toBe('TSK-00001');
-    expect(nextRef(w, 'ofc_task')).toBe('TSK-00002');
-    expect(nextRef(w, 'ofc_corr_in')).toBe('COR-IN-00001');
+    expect(nextRef(w, 'ofc_task')).toBe('TSK-HQ-00001');
+    expect(nextRef(w, 'ofc_task')).toBe('TSK-HQ-00002');
+    expect(nextRef(w, 'ofc_corr_in')).toBe('COR-IN-HQ-00001');
     const known = (p: string) => OFC_PERMISSIONS.includes(p) || ['ofc.*', 'idn.*', 'ops.*', 'wrk.*'].includes(p);
     for (const r of OFFICE_ROLES) for (const p of r.permissions) expect(known(p), `${r.code}: ${p}`).toBe(true);
     // technical staff cannot verify or cancel (spec §3)

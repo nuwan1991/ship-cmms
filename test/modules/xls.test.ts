@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { exhaustNumbers } from '../helpers.js';
 import { createAsset, createEntity as createAst } from '../../src/modules/m03-assets/service.js';
 import { createEntity as createOrg } from '../../src/modules/m01-organization/service.js';
 import { XLS_PERMISSIONS } from '../../src/modules/m11-excel/index.js';
@@ -180,20 +181,20 @@ describe('assets import', () => {
     const head = ['Equipment tag', 'Name', 'Serial number', 'Manufacturer', 'Ship code', 'Classification code'];
     const job = preview(env, 'assets', xlsxBase64(head, [
       ['', 'Pump A', 'S-1', 'Acme', 'SH1', 'TEST-EQ'], [null, 'Pump B', 'S-2', 'Acme', 'SH1', 'test-eq'], [null, 'Pump A again', 'S-1', 'Acme', 'SH1', 'TEST-EQ'],
-      ['SLN-EQ-00009999', 'Ghost', null, null, null, null], [null, 'Unclassified', 'S-3', 'Acme', 'SH1', null],
+      ['SLN-EQ-HQ-009999', 'Ghost', null, null, null, null], [null, 'Unclassified', 'S-3', 'Acme', 'SH1', null],
     ]));
     expect(job).toMatchObject({ ok_rows: 2, error_rows: 3, create_rows: 2 });
     const rows = jobRows(env.hubActor(), job.id as string, { limit: 10 }).items;
-    expect(rows[0]).toMatchObject({ reference: 'SLN-EQ-00000001', action: 'create' });
-    expect(rows[2]).toMatchObject({ status: 'error', duplicateOf: 'SLN-EQ-00000001' });
+    expect(rows[0]).toMatchObject({ reference: 'SLN-EQ-HQ-000001', action: 'create' });
+    expect(rows[2]).toMatchObject({ status: 'error', duplicateOf: 'SLN-EQ-HQ-000001' });
     expect(String((rows[3]!.errors as string[])[0])).toMatch(/No equipment has the tag/);
     expect(String((rows[4]!.errors as string[])[0])).toMatch(/Classification code is required/);
     commit(env, job.id as string, true);
 
-    const upd = preview(env, 'assets', xlsxBase64(['Equipment tag', 'Name', 'Model', 'Ship code'], [['sln-eq-00000001', 'Pump A (renamed)', 'X9', null], ['SLN-EQ-00000002', null, null, 'SH2']]));
+    const upd = preview(env, 'assets', xlsxBase64(['Equipment tag', 'Name', 'Model', 'Ship code'], [['sln-eq-hq-000001', 'Pump A (renamed)', 'X9', null], ['SLN-EQ-HQ-000002', null, null, 'SH2']]));
     expect(upd).toMatchObject({ update_rows: 1, error_rows: 1 });
     commit(env, upd.id as string, true);
-    expect(sql(env, "SELECT name, model FROM ast_asset WHERE asset_tag = 'SLN-EQ-00000001'")[0]).toEqual({ name: 'Pump A (renamed)', model: 'X9' });
+    expect(sql(env, "SELECT name, model FROM ast_asset WHERE asset_tag = 'SLN-EQ-HQ-000001'")[0]).toEqual({ name: 'Pump A (renamed)', model: 'X9' });
   });
 
   it('registers new equipment into a position and location with a status, exports where it is, and refuses moves by import', () => {
@@ -216,19 +217,18 @@ describe('assets import', () => {
 
     const f = exportFile(env.hubActor(), env.ctx.importExport, 'assets', { kind: 'data', format: 'csv' });
     const text = Buffer.from(f.bytes).toString('utf8');
-    expect(text).toMatch(/SLN-EQ-00000001,Alternator,.*,SH1,2\.1\.3,ER-01,in_service/);
-    expect(text).toMatch(/SLN-EQ-00000002,Spare motor,.*,SH1,,STORE,in_store/);
+    expect(text).toMatch(/SLN-EQ-HQ-000001,Alternator,.*,SH1,2\.1\.3,ER-01,in_service/);
+    expect(text).toMatch(/SLN-EQ-HQ-000002,Spare motor,.*,SH1,,STORE,in_store/);
     expect(preview(env, 'assets', Buffer.from(f.bytes).toString('base64'), 'assets.csv')).toMatchObject({ skip_rows: 2, error_rows: 0 });
 
-    const move = preview(env, 'assets', xlsxBase64(['Equipment tag', 'Location code'], [['SLN-EQ-00000001', 'STORE']]));
+    const move = preview(env, 'assets', xlsxBase64(['Equipment tag', 'Location code'], [['SLN-EQ-HQ-000001', 'STORE']]));
     expect(move).toMatchObject({ error_rows: 1 });
     expect(String((jobRows(env.hubActor(), move.id as string, { limit: 1 }).items[0]!.errors as string[])[0])).toMatch(/record a movement/);
   });
 
   it('stops cleanly when the tag range is exhausted, rolling the whole commit back', () => {
     const env = makeXlsEnv();
-    env.ctx.db.prepare('DELETE FROM sys_number_cursor').run();
-    env.ctx.db.prepare("UPDATE sys_number_range SET range_end = range_start + 1 WHERE sequence_code = 'equipment_tag'").run();
+    exhaustNumbers(env.ctx.db, env.hub.installationId, 'equipment_tag', 2);
     const job = preview(env, 'assets', xlsxBase64(['Name', 'Classification code'], [['A', 'TEST-EQ'], ['B', 'TEST-EQ'], ['C', 'TEST-EQ']]));
     expect(job).toMatchObject({ ok_rows: 2, error_rows: 1 });
     expect(codeOf(() => commit(env, job.id as string))).toBe('WORKFLOW_BLOCKED');

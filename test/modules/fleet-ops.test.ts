@@ -261,7 +261,7 @@ describe('hub and ship installations exchange status, deployments and categories
     const f = makeFleet();
     m03(f.hub.ctx, f.hub.app);
     m05(f.hub.ctx, f.hub.app);
-    const { ship } = addShip(f.hub, 'SHIP-A', f.shipAId);
+    const { ship } = addShip(f.hub, 'SHIPA', f.shipAId);
     m03(ship.ctx, ship.app);
     m05(ship.ctx, ship.app);
     const actor = (n: typeof ship) => ({ ...makeActor(n.ctx, { userId: 'tester', installationId: n.ctx.identity!.installationId, displayName: 'Tester' }), authz: allowAll });

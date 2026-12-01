@@ -2,6 +2,7 @@ import type { Db } from './db/open.js';
 import type { InstallationKind } from './contracts.js';
 import { uuidv7 } from './ids.js';
 import { nowUtc } from './time.js';
+import { assertInstallationCode } from './ranges.js';
 
 export interface LocalIdentity {
   installationId: string;
@@ -27,6 +28,7 @@ export function setLocalIdentity(
   input: { kind: InstallationKind; code: string; name: string; installationId?: string },
 ): LocalIdentity {
   if (getLocalIdentity(db)) throw new Error('Installation identity already initialized');
+  input = { ...input, code: assertInstallationCode(input.code.trim().toUpperCase()) };
   if (input.kind !== 'hub' && !input.installationId) {
     throw new Error('Non-hub installations must be given their installation id by the hub (provisioning)');
   }

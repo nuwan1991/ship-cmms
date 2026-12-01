@@ -1,6 +1,6 @@
 /** Office reference sequences (FR-C1). Prefixes are data: the office can change them before first use (A2). */
 import { AppError } from '../../platform/errors.js';
-import { defineSequence, grantRange, nextNumber } from '../../platform/ranges.js';
+import { defineSequence, grantRange, nextNumber, registerSequence } from '../../platform/ranges.js';
 import type { WriteContext } from '../../platform/records.js';
 
 export const OFFICE_SEQUENCES = [
@@ -16,6 +16,7 @@ export const OFFICE_SEQUENCES = [
   { code: 'ofc_supply', prefix: 'SUP', width: 5, description: 'Supply demand' },
 ] as const;
 export type OfficeSequence = (typeof OFFICE_SEQUENCES)[number]['code'];
+for (const s of OFFICE_SEQUENCES) registerSequence(s.code, s.prefix, s.description, s.width);
 
 /** Define every office sequence that does not exist yet. Safe to repeat. Hub (or the single office installation) only. */
 export function ensureOfficeSequences(w: WriteContext, prefixes: Partial<Record<OfficeSequence, string>> = {}): string[] {

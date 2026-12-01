@@ -18,14 +18,14 @@ const viaHttp = (hub: Node): Transport => async (path, env) => {
 describe('M10 HTTP API', () => {
   it('provisions through the API, joins, runs a sync over the peer endpoints and reports status', async () => {
     const f = makeFleet();
-    const prov = await api(f.hub, 'POST', '/api/v1/sync/peers', { kind: 'ship', code: 'SHIP-A', name: 'Ship A', scopes: [{ kind: 'ship', id: f.shipAId }] });
+    const prov = await api(f.hub, 'POST', '/api/v1/sync/peers', { kind: 'ship', code: 'SHIPA', name: 'Ship A', scopes: [{ kind: 'ship', id: f.shipAId }] });
     expect(prov.status).toBe(201);
     const pkg = prov.json as ProvisioningPackage;
     expect(pkg.enrolmentSecret.length).toBeGreaterThan(20);
     // The peer list never reveals secrets.
     const peers = await api(f.hub, 'GET', '/api/v1/sync/peers');
     expect(JSON.stringify(peers.json)).not.toContain(pkg.enrolmentSecret);
-    expect(peers.json.items[0]).toMatchObject({ code: 'SHIP-A', status: 'pending' });
+    expect(peers.json.items[0]).toMatchObject({ code: 'SHIPA', status: 'pending' });
 
     const { makeShipNode } = await import('./syn-helpers.js');
     const ship = makeShipNode();

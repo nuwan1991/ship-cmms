@@ -22,7 +22,7 @@ describe('startup', () => {
     const { app } = boot({ ...base, devAuth: true });
     const res = await app.inject('/api/v1/system/health');
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toMatchObject({ status: 'uninitialized', authorizer: 'dev-allow-all', schemaVersions: { platform: 1 } });
+    expect(res.json()).toMatchObject({ status: 'uninitialized', authorizer: 'dev-allow-all', schemaVersions: { platform: 2 } });
   });
 
   it('refuses dev auth when the environment flag is absent', () => {

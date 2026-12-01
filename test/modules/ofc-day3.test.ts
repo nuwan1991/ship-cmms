@@ -39,7 +39,7 @@ describe('M15 tasks', () => {
     const o = office();
     const letter = createCorrespondence(o.oic, { commandId: o.C, kind: 'incoming', subject: 'Radar display defect', officialRef: 'NHQ/1', replyRequired: true, replyDue: addDays(today, 5), unitId: o.units.radar, priority: 'high' });
     const t = createTask(o.oic, { source: { type: 'ofc.correspondence', id: letter.id } });
-    expect(t).toMatchObject({ title: 'Radar display defect', priority: 'high', target_date: addDays(today, 5), unit_id: o.units.radar, status: 'not_started', ref_no: 'TSK-00001' });
+    expect(t).toMatchObject({ title: 'Radar display defect', priority: 'high', target_date: addDays(today, 5), unit_id: o.units.radar, status: 'not_started', ref_no: 'TSK-HQ-00001' });
     expect(getCorrespondence(o.oic, letter.id as string).status).toBe('under_action');
     expect(sql(o.env, "SELECT link_type FROM ofc_link WHERE from_id = ?", t.id)[0]!.link_type).toBe('originated_from');
 

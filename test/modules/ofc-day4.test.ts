@@ -31,7 +31,7 @@ describe('M15 equipment register', () => {
   it('follows equipment from receipt for repair to collection (AT-09, WF3)', () => {
     const o = office();
     const e = createEquipment(o.oic, { commandId: o.C, name: 'Radar display unit', makeModel: 'Furuno FR-2', serialNo: 'SN-778', owningUnit: 'SLNS Example', ownerUnitId: o.radar, receivedForRepair: true, documentRef: 'SLNS-EX/ENG/12', defect: 'No picture', condition: 'unserviceable' });
-    expect(e).toMatchObject({ ref_no: 'EQM-00001', state: 'in_workshop', condition: 'unserviceable' });
+    expect(e).toMatchObject({ ref_no: 'EQM-HQ-00001', state: 'in_workshop', condition: 'unserviceable' });
     expect(codeOf(() => createEquipment(o.oic, { commandId: o.C, name: 'x', serialNo: ' sn-778 ' }))).toBe('DUPLICATE');
     const step = (kind: string, extra: Record<string, unknown> = {}) => {
       const cur = sql(o.env, 'SELECT version FROM ofc_equipment WHERE id = ?', e.id)[0]!;
@@ -73,7 +73,7 @@ describe('M15 work orders', () => {
     const e = createEquipment(o.oic, { commandId: o.C, name: 'Radar display unit', ownerUnitId: o.radar, receivedForRepair: true });
     const letter = createCorrespondence(o.oic, { commandId: o.C, kind: 'incoming', subject: 'Repair radar display', originator: 'SLNS Example', unitId: o.radar, priority: 'high' });
     let w = createWorkOrder(o.oic, { sourceLetterId: letter.id, equipmentId: e.id, reportedDefect: 'No picture', targetDate: addDays(today, 7) });
-    expect(w).toMatchObject({ ref_no: 'OWO-00001', status: 'requested', title: 'Repair radar display', requesting_unit: 'SLNS Example', unit_id: o.radar, priority: 'high' });
+    expect(w).toMatchObject({ ref_no: 'OWO-HQ-00001', status: 'requested', title: 'Repair radar display', requesting_unit: 'SLNS Example', unit_id: o.radar, priority: 'high' });
     expect(linksOf(o.env.ctx.db, 'ofc.correspondence', letter.id as string)).toHaveLength(1);
     const V = () => sql(o.env, 'SELECT version FROM ofc_work_order WHERE id = ?', w.id)[0]!.version as number;
     const id = w.id as string;
@@ -108,7 +108,7 @@ describe('M15 work orders', () => {
     expect(w).toMatchObject({ status: 'verified', verified_by: 'tester' });
     w = closeWorkOrder(o.oic, id, { expectedVersion: V() });
     expect(w).toMatchObject({ status: 'closed', closed_at: today });
-    expect(equipmentDetail(o.oic, e.id as string).workOrders.map((x) => x.ref_no)).toEqual(['OWO-00001']);
+    expect(equipmentDetail(o.oic, e.id as string).workOrders.map((x) => x.ref_no)).toEqual(['OWO-HQ-00001']);
     const statuses = sql(o.env, "SELECT to_value FROM ofc_record_event WHERE record_id = ? AND kind = 'status' ORDER BY occurred_at, id", id).map((r) => r.to_value);
     expect(statuses).toEqual(['under_review', 'approved', 'assigned', 'in_progress', 'awaiting_spares', 'in_progress', 'completed', 'in_progress', 'completed', 'verified', 'closed']);
   });

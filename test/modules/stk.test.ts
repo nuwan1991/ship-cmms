@@ -196,7 +196,7 @@ describe('transfers', () => {
     receiveStock(a, { partId: p, locationId: central, quantity: 10 });
     receiveStock(a, { partId: q, locationId: central, quantity: 4 });
     const t = dispatchTransfer(a, { fromLocationId: central, toLocationId: ship, lines: [{ partId: p, quantity: 6 }, { partId: q, quantity: 4 }] });
-    expect(t.transferNo).toBe('SLN-TR-00000001');
+    expect(t.transferNo).toBe('SLN-TR-HQ-000001');
     expect(getBalance(env.ctx.db, p, central).onHand).toBe(4);
     expect(getBalance(env.ctx.db, p, ship).onHand).toBe(0);
     expect(sql(env, 'SELECT state FROM stk_v_transfer_state WHERE transfer_id = ?', id(t))[0]?.state).toBe('in_transit');

@@ -43,36 +43,36 @@ describe('permanent identity and equipment tags', () => {
     const t = tree(env);
     const a1 = newAsset(env, { manufacturer: 'Acme', serialNumber: 'SN-1', positionId: t.engine });
     const a2 = newAsset(env, { name: 'Alternator', manufacturer: 'Acme', serialNumber: 'SN-2' });
-    expect(a1.assetTag).toBe('SLN-EQ-00000001');
-    expect(a2.assetTag).toBe('SLN-EQ-00000002');
+    expect(a1.assetTag).toBe('SLN-EQ-HQ-000001');
+    expect(a2.assetTag).toBe('SLN-EQ-HQ-000002');
     expect(a1.serialNumber).toBe('SN-1');
     expect(currentInstallation(env.ctx.db, id(a1))?.positionId).toBe(t.engine);
     expect(getPosition(env.ctx.db, t.engine)?.positionTag).toBe('2.1.1');
     expect(a1.assetTag).not.toBe(getPosition(env.ctx.db, t.engine)?.positionTag);
-    expect(resolveTag(env.ctx.db, ' sln-eq-00000001 ')?.id).toBe(id(a1));
+    expect(resolveTag(env.ctx.db, ' sln-eq-hq-000001 ')?.id).toBe(id(a1));
   });
 
-  it('ships issue offline from their own granted range; ranges never overlap', () => {
-    const env = makeAstEnv({ hubRange: 3 });
+  it('ships issue offline with their own installation code, without any range from the hub', () => {
+    const env = makeAstEnv();
     const ship = env.shipActor(env.shipId);
-    env.grant(ship.wctx.installation.installationId, 2);
+    const code = ship.wctx.installation.code;
     const hubTags = [1, 2, 3].map(() => newAsset(env).assetTag);
     const shipTags = [1, 2].map(() => newAsset(env, {}, ship).assetTag);
-    expect(hubTags).toEqual(['SLN-EQ-00000001', 'SLN-EQ-00000002', 'SLN-EQ-00000003']);
-    expect(shipTags).toEqual(['SLN-EQ-00000004', 'SLN-EQ-00000005']);
-    expect(sql(env, 'SELECT owner_installation_id o FROM ast_asset WHERE asset_tag = ?', 'SLN-EQ-00000004')[0]!.o).toBe(ship.wctx.installation.installationId);
+    expect(hubTags).toEqual(['SLN-EQ-HQ-000001', 'SLN-EQ-HQ-000002', 'SLN-EQ-HQ-000003']);
+    expect(shipTags).toEqual([`SLN-EQ-${code}-000001`, `SLN-EQ-${code}-000002`]);
+    expect(sql(env, 'SELECT owner_installation_id o FROM ast_asset WHERE asset_tag = ?', `SLN-EQ-${code}-000001`)[0]!.o).toBe(ship.wctx.installation.installationId);
   });
 
-  it('stops with RANGE_EXHAUSTED and leaves no half-created asset; DEPENDENCY_MISSING without a sequence', () => {
+  it('stops with RANGE_EXHAUSTED and leaves no half-created asset', () => {
     const env = makeAstEnv({ hubRange: 1 });
     newAsset(env);
     expect(codeOf(() => newAsset(env))).toBe('RANGE_EXHAUSTED');
     expect(sql(env, 'SELECT COUNT(*) n FROM ast_asset')[0]!.n).toBe(1);
     expect(sql(env, 'SELECT COUNT(*) n FROM ast_asset_movement')[0]!.n).toBe(1);
-    // Fresh database without the sequence synchronized yet.
-    const bare = makeAstEnv({ hubRange: 0 });
-    bare.ctx.db.exec("DELETE FROM sys_number_sequence WHERE code = 'equipment_tag'".replace('DELETE FROM', 'UPDATE').replace("WHERE", "SET deleted_at = '2000-01-01T00:00:00.000Z' WHERE"));
-    expect(codeOf(() => newAsset(bare))).toBe('DEPENDENCY_MISSING');
+    // D78: a fresh installation needs nothing from the hub; the built-in sequence applies.
+    const bare = makeAstEnv();
+    bare.ctx.db.exec("UPDATE sys_number_sequence SET deleted_at = '2000-01-01T00:00:00.000Z' WHERE code = 'equipment_tag'");
+    expect(newAsset(bare).assetTag).toBe('SLN-EQ-HQ-000001');
   });
 
   it('never lets the tag change, and transfers leave id, tag and record version untouched', () => {
@@ -241,7 +241,7 @@ describe('installation, removal and custody (derived state)', () => {
     tombstoneEntity(env.hubActor(), 'asset', id(a), { expectedVersion: ver(), reason: 'scrapped' });
     expect(resolveTag(env.ctx.db, a.assetTag as string)).toBeNull();
     expect(sql(env, 'SELECT COUNT(*) n FROM ast_asset WHERE asset_tag = ?', a.assetTag)[0]!.n).toBe(1); // the number is retired, never reused
-    expect(newAsset(env).assetTag).toBe('SLN-EQ-00000002');
+    expect(newAsset(env).assetTag).toBe('SLN-EQ-HQ-000002');
   });
 });
 
@@ -336,8 +336,7 @@ describe('setup', () => {
     const env = makeAstEnv();
     ensureTagSequence(env.hubActor().wctx);
     expect(sql(env, "SELECT COUNT(*) n FROM sys_number_sequence WHERE code = 'equipment_tag'")[0]!.n).toBe(1);
-    expect(sql(env, "SELECT prefix, width FROM sys_number_sequence WHERE code = 'equipment_tag'")[0]).toEqual({ prefix: 'SLN-EQ', width: 8 });
-    expect(codeOf(() => env.grant(env.shipActor(env.shipId).wctx.installation.installationId, 0))).toBe('VALIDATION_FAILED');
+    expect(sql(env, "SELECT prefix, width FROM sys_number_sequence WHERE code = 'equipment_tag'")[0]).toEqual({ prefix: 'SLN-EQ', width: 6 });
   });
 });
 

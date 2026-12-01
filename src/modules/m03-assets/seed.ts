@@ -4,7 +4,7 @@
  */
 import type { Authorizer } from '../../platform/authz.js';
 import { AppError } from '../../platform/errors.js';
-import { defineSequence, grantRange } from '../../platform/ranges.js';
+import { defineSequence, grantRange, NUMBER_WIDTH } from '../../platform/ranges.js';
 import type { WriteContext } from '../../platform/records.js';
 import { EventBus } from '../../platform/events.js';
 import { findPartyByCode } from '../m01-organization/index.js';
@@ -13,7 +13,7 @@ import { moveAsset } from './movements.js';
 import { createAsset, createEntity, EQUIPMENT_TAG_SEQUENCE } from './service.js';
 
 export const DEFAULT_TAG_PREFIX = 'SLN-EQ';
-export const DEFAULT_TAG_WIDTH = 8;
+export const DEFAULT_TAG_WIDTH = NUMBER_WIDTH;
 
 const allowAll: Authorizer = { name: 'seed-allow', check: () => ({ allowed: true }) };
 

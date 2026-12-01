@@ -22,16 +22,16 @@ describe('M03 HTTP API', () => {
     const eq = await call(env, 'POST', `${BASE}/positions`, { shipId: env.shipId, parentId: sys.json.id, positionTag: '2.1', name: 'Generator' });
     const asset = await call(env, 'POST', `${BASE}/assets`, { name: 'Generator engine', classificationId: env.eqClassId, homeShipId: env.shipId, manufacturer: 'Acme', serialNumber: 'SN-9', positionId: eq.json.id });
     expect(asset.status).toBe(201);
-    expect(asset.json).toMatchObject({ assetTag: 'SLN-EQ-00000001', serialNumber: 'SN-9', state: { positionId: eq.json.id, assetStatus: 'in_service' } });
+    expect(asset.json).toMatchObject({ assetTag: 'SLN-EQ-HQ-000001', serialNumber: 'SN-9', state: { positionId: eq.json.id, assetStatus: 'in_service' } });
 
     const detail = await call(env, 'GET', `${BASE}/assets/${asset.json.id}`);
     expect(detail.json.installation.position.pathText).toBe('Electrical power / Generator');
     expect(detail.json.custodyParty).toMatchObject({ kind: 'ship', code: 'SH1' });
     const pos = await call(env, 'GET', `${BASE}/positions/${eq.json.id}`);
-    expect(pos.json).toMatchObject({ pathText: 'Electrical power / Generator', responsibility: null, asset: { assetTag: 'SLN-EQ-00000001' } });
-    const byTag = await call(env, 'GET', `${BASE}/assets/resolve?tag=sln-eq-00000001`);
+    expect(pos.json).toMatchObject({ pathText: 'Electrical power / Generator', responsibility: null, asset: { assetTag: 'SLN-EQ-HQ-000001' } });
+    const byTag = await call(env, 'GET', `${BASE}/assets/resolve?tag=sln-eq-hq-000001`);
     expect(byTag.json.id).toBe(asset.json.id);
-    expect((await call(env, 'GET', `${BASE}/tag-ranges/remaining`)).json).toEqual({ sequence: 'equipment_tag', remaining: 49 });
+    expect((await call(env, 'GET', `${BASE}/tag-ranges/remaining`)).json).toEqual({ sequence: 'equipment_tag', remaining: 999_998 });
   });
 
   it('lists with filters, search and cursor pagination, and always returns freshness', async () => {
@@ -78,7 +78,7 @@ describe('M03 HTTP API', () => {
     expect((await call(env, 'GET', `${BASE}/assets/resolve?tag=SLN-EQ-99999999`)).status).toBe(404);
     expect((await call(env, 'POST', `${BASE}/assets/${a.json.id}/movements`, { kind: 'install' })).status).toBe(400);
     expect((await call(env, 'POST', `${BASE}/assets/${a.json.id}/movements`, { kind: 'remove' })).json.error.code).toBe('WORKFLOW_BLOCKED');
-    const bad = await call(env, 'PATCH', `${BASE}/assets/${a.json.id}`, { expectedVersion: 1, assetTag: 'SLN-EQ-00000099' });
+    const bad = await call(env, 'PATCH', `${BASE}/assets/${a.json.id}`, { expectedVersion: 1, assetTag: 'SLN-EQ-HQ-000099' });
     expect(bad.status).toBe(400);
     expect(bad.json.error.correlationId).toBeTruthy();
     const ok = await call(env, 'PATCH', `${BASE}/assets/${a.json.id}`, { expectedVersion: 1, notes: 'n' });
@@ -112,16 +112,16 @@ describe('demo seed', () => {
 
     const rows = sql(env, 'SELECT a.asset_tag, v.position_tag, v.asset_status, v.custody_party_kind FROM ast_asset a JOIN ast_v_asset_overview v ON v.asset_id = a.id ORDER BY a.asset_tag');
     expect(rows).toEqual([
-      { asset_tag: 'SLN-EQ-00000001', position_tag: '2.1.1', asset_status: 'in_service', custody_party_kind: 'ship' },
-      { asset_tag: 'SLN-EQ-00000002', position_tag: '2.1.2', asset_status: 'in_service', custody_party_kind: 'ship' },
-      { asset_tag: 'SLN-EQ-00000003', position_tag: null, asset_status: 'under_repair', custody_party_kind: 'workshop' },
+      { asset_tag: 'SLN-EQ-HQ-000001', position_tag: '2.1.1', asset_status: 'in_service', custody_party_kind: 'ship' },
+      { asset_tag: 'SLN-EQ-HQ-000002', position_tag: '2.1.2', asset_status: 'in_service', custody_party_kind: 'ship' },
+      { asset_tag: 'SLN-EQ-HQ-000003', position_tag: null, asset_status: 'under_repair', custody_party_kind: 'workshop' },
     ]);
     // Marine Engineering has the engine, Electrical Engineering the alternator.
     const pos = (tag: string) => sql(env, 'SELECT id FROM ast_position WHERE position_tag = ?', tag)[0]!.id as string;
     const dept = (positionTag: string) => sql(env, 'SELECT code FROM org_department WHERE id = ?', responsibilityAt(env.ctx.db, pos(positionTag), iso())?.departmentId)[0]!.code;
     expect(dept('2.1.1')).toBe('ME');
     expect(dept('2.1.2')).toBe('EE');
-    const alt = sql(env, "SELECT id FROM ast_asset WHERE asset_tag = 'SLN-EQ-00000002'")[0]!.id as string;
+    const alt = sql(env, "SELECT id FROM ast_asset WHERE asset_tag = 'SLN-EQ-HQ-000002'")[0]!.id as string;
     expect(currentInstallation(env.ctx.db, alt)?.positionTag).toBe('2.1.2');
     expect(() => seedDemoAssets(env.shipActor(null))).toThrow(/hub only/);
   });

@@ -26,7 +26,7 @@ describe('HTTP shell', () => {
     const app = buildApp(ctxFor(true));
     const res = await app.inject('/api/v1/system/health');
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toMatchObject({ status: 'ok', installation: { kind: 'hub', code: 'HQ' }, displayTimeZone: 'Asia/Colombo', schemaVersions: { platform: 1 } });
+    expect(res.json()).toMatchObject({ status: 'ok', installation: { kind: 'hub', code: 'HQ' }, displayTimeZone: 'Asia/Colombo', schemaVersions: { platform: 2 } });
   });
 
   it('reports an uninitialized installation instead of failing', async () => {

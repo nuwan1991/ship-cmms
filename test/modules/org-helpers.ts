@@ -62,7 +62,7 @@ export function makeOrgEnv(opts: { devAuth?: boolean } = {}): OrgEnv {
     app,
     hubActor: (authz = allowAll) => ({ ...makeActor(ctx, principal), authz }),
     shipActor: (siteId, authz = allowAll) => {
-      const ship: LocalIdentity = { installationId: uuidv7(), kind: 'ship', code: `S-${siteId?.slice(-4) ?? 'X'}`, name: 'Ship installation' };
+      const ship: LocalIdentity = { installationId: uuidv7(), kind: 'ship', code: `S${(siteId?.slice(-4) ?? 'X').toUpperCase()}`, name: 'Ship installation' };
       createRecord(
         { db, registry: ctx.entities, installation: hub, actor: { userId: 'system' }, correlationId: uuidv7() },
         'sys.installation',

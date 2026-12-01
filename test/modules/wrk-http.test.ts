@@ -15,16 +15,16 @@ describe('M05 HTTP API', () => {
     const env = makeWrkEnv({ devAuth: true });
     const asset = createAsset(env.hubActor(), { name: 'Pump', classificationId: env.eqClassId, homeShipId: env.shipId }).asset;
 
-    expect((await call(env, 'GET', `${BASE}/numbers/remaining`)).json).toEqual({ defect: 50, repairCase: 50, workOrder: 50 });
+    expect((await call(env, 'GET', `${BASE}/numbers/remaining`)).json).toEqual({ defect: 999_999, repairCase: 999_999, workOrder: 999_999 });
     const defect = await call(env, 'POST', `${BASE}/defects`, { title: 'Pump leaking', assetId: asset.id, severity: 'major' });
     expect(defect.status).toBe(201);
-    expect(defect.json.defectNo).toBe('SLN-DF-00000001');
+    expect(defect.json.defectNo).toBe('SLN-DF-HQ-000001');
     const conv = await call(env, 'POST', `${BASE}/defects/${defect.json.id}/convert`, { expectedVersion: 1 });
     expect(conv.json.repairCase.priority).toBe('high');
 
     const wo = await call(env, 'POST', `${BASE}/work-orders`, { title: 'Replace seal', repairCaseId: conv.json.repairCase.id });
     expect(wo.status).toBe(201);
-    expect(wo.json).toMatchObject({ woNo: 'SLN-WO-00000001', assetId: asset.id, axes: { progress: 'planned', closure: 'open' } });
+    expect(wo.json).toMatchObject({ woNo: 'SLN-WO-HQ-000001', assetId: asset.id, axes: { progress: 'planned', closure: 'open' } });
     const W = wo.json.id;
 
     const card = await call(env, 'POST', `${BASE}/job-cards`, { workOrderId: W, title: 'Replace', checklist: ['Isolate'] });
@@ -54,7 +54,7 @@ describe('M05 HTTP API', () => {
 
     const closed = await call(env, 'GET', `${BASE}/work-orders?closure=closed&shipId=${env.shipId}`);
     expect(closed.json.items).toHaveLength(1);
-    expect(closed.json.items[0]).toMatchObject({ woNo: 'SLN-WO-00000001', progress: 'work_complete', returnToService: 'cleared' });
+    expect(closed.json.items[0]).toMatchObject({ woNo: 'SLN-WO-HQ-000001', progress: 'work_complete', returnToService: 'cleared' });
     expect(closed.json.freshness[0]).toMatchObject({ stale: false });
     expect((await call(env, 'GET', `${BASE}/work-orders?closure=open`)).json.items).toHaveLength(0);
     expect((await call(env, 'GET', `${BASE}/work-orders?bogus=1`)).status).toBe(400);

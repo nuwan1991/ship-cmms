@@ -74,7 +74,7 @@ describe('M15 dashboard and reports', () => {
     const rows = daily.sections[0]!.rows;
     expect(rows[0]).toMatchObject({ type: 'Task', subject: 'Late job', overdue: 3, responsible: 'Fernando' });
     expect(rows.map((r) => r.type)).toEqual(expect.arrayContaining(['Task', 'Letter (reply)', 'Work order']));
-    expect(runReport(a, 'overdue_tasks', { commandId: C }).sections[0]!.rows.map((r) => r.ref)).toEqual(['TSK-00001']);
+    expect(runReport(a, 'overdue_tasks', { commandId: C }).sections[0]!.rows.map((r) => r.ref)).toEqual(['TSK-HQ-00001']);
     expect(runReport(a, 'pending_correspondence', { commandId: C }).sections[0]!.rows[0]).toMatchObject({ official: 'X/1', action: 'PO Perera', overdue: 1 });
     expect(runReport(a, 'handover_completion', { commandId: C }).sections[0]!.rows[0]).toMatchObject({ total: 2, done: 1, pct: 50, overdue: 1 });
     expect(runReport(a, 'equipment_pending', { commandId: C }).sections[0]!.rows).toHaveLength(2);

@@ -29,7 +29,7 @@ describe('M15 bulk import from existing registers', () => {
     ];
     expect(importCorrespondence(a, { commandId: C, rows: letters }).summary.errors).toBe(1);
     const done = importCorrespondence(a, { commandId: C, rows: letters.slice(0, 2), commit: true });
-    expect(done.created).toEqual(['COR-IN-00001', 'COR-OUT-00001']);
+    expect(done.created).toEqual(['COR-IN-HQ-00001', 'COR-OUT-HQ-00001']);
     const imported = listCorrespondence(a, { commandId: C, kind: 'incoming' }).items[0]!;
     expect(imported).toMatchObject({ official_ref: 'NHQ/1', letter_date: '2026-10-01', received_date: '2026-10-03', original_ref: 'IN-REG 45', status: 'received', pending: true, overdue: true });
     expect(importCorrespondence(a, { commandId: C, rows: [letters[0]] }).summary.warnings).toBe(1); // duplicate warning

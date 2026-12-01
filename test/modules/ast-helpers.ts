@@ -1,6 +1,8 @@
 import { register } from '../../src/modules/m03-assets/index.js';
 import { createEntity as createAst } from '../../src/modules/m03-assets/service.js';
-import { ensureTagSequence, grantTagRange } from '../../src/modules/m03-assets/seed.js';
+import { ensureTagSequence } from '../../src/modules/m03-assets/seed.js';
+import { EQUIPMENT_TAG_SEQUENCE } from '../../src/modules/m03-assets/service.js';
+import { exhaustNumbers } from '../helpers.js';
 import { createEntity as createOrg } from '../../src/modules/m01-organization/service.js';
 import { makeOrgEnv, type OrgEnv } from './org-helpers.js';
 
@@ -12,7 +14,7 @@ export interface AstEnv extends OrgEnv {
   eeId: string;
   /** An active equipment classification; every registered asset needs one. */
   eqClassId: string;
-  /** Give an installation (hub or ship) a block of equipment-tag numbers, as the hub does. */
+  /** Leave an installation (hub or ship) only `size` more equipment-tag numbers, to test running out (D78: no ranges). */
   grant(installationId: string, size: number): void;
 }
 
@@ -28,8 +30,8 @@ export function makeAstEnv(opts: { devAuth?: boolean; hubRange?: number } = {}):
   const ee = createOrg(a, 'department', { code: 'EE', name: 'Electrical Engineering' });
   ensureTagSequence(a.wctx);
   const eqClass = createAst(a, 'classification', { code: 'TEST-EQ', name: 'Test equipment', kind: 'equipment' });
-  const grant = (installationId: string, size: number) => void grantTagRange(env.hubActor().wctx, installationId, size);
-  if (opts.hubRange !== 0) grant(env.hub.installationId, opts.hubRange ?? 50);
+  const grant = (installationId: string, size: number) => exhaustNumbers(env.ctx.db, installationId, EQUIPMENT_TAG_SEQUENCE, size);
+  if (opts.hubRange !== undefined) grant(env.hub.installationId, opts.hubRange);
   return { ...env, fleetId: fleet.id as string, shipId: ship.id as string, ship2Id: ship2.id as string, meId: me.id as string, eeId: ee.id as string, eqClassId: eqClass.id as string, grant };
 }
 

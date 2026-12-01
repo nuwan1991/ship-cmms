@@ -14,7 +14,7 @@ Fleet CMMS keeps the maintenance records of a fleet: the ships, the equipment fi
 
 It is made of **installations**. Each one is a copy of the program with its own database:
 
-- The **hub** at headquarters holds the fleet-wide lists (commands, ships, workshops, part catalogue) and hands out number ranges.
+- The **hub** at headquarters holds the fleet-wide lists (commands, ships, workshops, part catalogue) and passes changes between installations. Each installation numbers its own records, with its installation code in every number (for example `SLN-EQ-HQ-000123` or `SLN-DF-NNC-000045`), so it never has to wait for the hub.
 - Each **ship** (and, if needed, each workshop or command) has its own installation. It keeps working with no network at all, including approvals.
 - Installations **synchronize** with the hub over the network or by carrying a file on a USB drive. Each one receives only the ships it follows.
 
@@ -246,7 +246,7 @@ To see everything in one compartment or store, choose it in the **All locations*
 
 An asset must be removed before another one can be installed in the same position. Movements must be entered in time order; to fix an old one, void the later movements first.
 
-If the screen says *"Only … equipment tag numbers remain on this installation"*, ask the hub for another range before you run out.
+Equipment tags carry the code of the installation that registered the equipment, for example `SLN-EQ-NNC-000123`. The tag never changes, even when the equipment moves to another ship or base.
 
 **Download (Excel)** saves the asset register as an Excel file: every item's tag, name, serial number, maker, model, classification, ship, **position tag**, **location code** and **status**. If a ship is chosen in the ship filter, only that ship's equipment is included.
 
@@ -642,7 +642,7 @@ Approvals made while the offline lease had expired, or by someone whose authorit
 | *Not permitted* | Your role does not allow this. Ask your administrator. |
 | *Changed by someone else* | See [When someone else changed the record](#when-someone-else-changed-the-record). |
 | *Held by another installation* | The record belongs to another ship or the hub. Change it there. |
-| *Number range used up* | This installation has no tag, label, work or transfer numbers left. Ask the hub for another range. |
+| *All numbers of this kind are used* | This installation has issued all 999,999 numbers of one kind. Ask the administrator to widen that number. |
 | *Not allowed right now* | The step does not fit the record's current state, for example closing an order before the work is complete. The message says what to do first. |
 | *Related record missing* | Something this record points to has not arrived yet. Synchronize. |
 | *Authority expired* | Synchronize with headquarters. |
@@ -655,7 +655,7 @@ Approvals made while the offline lease had expired, or by someone whose authorit
 | Word | Meaning |
 |---|---|
 | **Installation** | One copy of the program with its own database: the hub, a ship, a workshop or a command. |
-| **Hub** | The installation at headquarters. Keeps fleet-wide lists and number ranges, and passes changes between ships. |
+| **Hub** | The installation at headquarters. Keeps fleet-wide lists and passes changes between ships. |
 | **Synchronize** | Exchange changes with the hub, over the network or by file. |
 | **Scope** | The command, ship, workshop or department a record or permission belongs to. |
 | **Position** | A place in a ship's functional tree where equipment is fitted. |

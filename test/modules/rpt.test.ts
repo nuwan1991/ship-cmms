@@ -60,9 +60,9 @@ describe('M13 reports', () => {
     const env = makeRptEnv();
     const id = crypto.randomUUID();
     const old = new Date(Date.now() - 10 * 86_400_000).toISOString();
-    env.ctx.db.prepare("INSERT INTO syn_peer (installation_id, role, kind, code, name, status, last_sync_at, last_skew_ms, created_at) VALUES (?, 'replica', 'ship', 'SHIP-X', 'Ship X', 'active', ?, 600000, ?)").run(id, old, old);
+    env.ctx.db.prepare("INSERT INTO syn_peer (installation_id, role, kind, code, name, status, last_sync_at, last_skew_ms, created_at) VALUES (?, 'replica', 'ship', 'SHIPX', 'Ship X', 'active', ?, 600000, ?)").run(id, old, old);
     const rows = runReport(env.ctx, 'sync_health', {}).rows;
-    expect(rows[0]).toMatchObject({ code: 'SHIP-X', stale: true, skewWarning: true, skewSeconds: 600 });
+    expect(rows[0]).toMatchObject({ code: 'SHIPX', stale: true, skewWarning: true, skewSeconds: 600 });
     expect((dashboard(env.ctx).counts as Record<string, number>).staleInstallations).toBe(1);
   });
 

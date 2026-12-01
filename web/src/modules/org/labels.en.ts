@@ -188,7 +188,7 @@ export const orgLabelsEn: Record<string, string> = {
   'error.VERSION_CONFLICT': 'Changed by someone else',
   'error.DUPLICATE': 'Already exists',
   'error.NOT_OWNER': 'Held by another installation',
-  'error.RANGE_EXHAUSTED': 'Number range used up',
+  'error.RANGE_EXHAUSTED': 'All numbers of this kind are used',
   'error.WORKFLOW_BLOCKED': 'Not allowed right now',
   'error.DEPENDENCY_MISSING': 'Related record missing',
   'error.SYNC_REJECTED': 'Rejected by synchronization',

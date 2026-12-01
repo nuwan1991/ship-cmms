@@ -36,7 +36,7 @@ describe('M07 HTTP API', () => {
     expect(tr.status).toBe(201);
     expect((await call(env, 'GET', `${BASE}/transfers?state=in_transit`)).json.items).toHaveLength(1);
     expect((await call(env, 'POST', `${BASE}/transfers/${tr.json.id}/receive`, {})).json.state).toBe('received');
-    expect((await call(env, 'GET', `${BASE}/numbers/remaining`)).json).toEqual({ sequence: 'transfer_no', remaining: 49 });
+    expect((await call(env, 'GET', `${BASE}/numbers/remaining`)).json).toEqual({ sequence: 'transfer_no', remaining: 999_998 });
     expect((await call(env, 'GET', `${BASE}/parts/${P}`)).json.balance.onHand).toBe(4);
     expect((await call(env, 'POST', `${BASE}/receipts`, { partId: P, locationId: L, quantity: 1, bogus: 1 })).status).toBe(400);
   });

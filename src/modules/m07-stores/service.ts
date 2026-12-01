@@ -7,7 +7,7 @@ import { toSnake } from '../../platform/canonical.js';
 import type { ScopeRef } from '../../platform/contracts.js';
 import type { Db } from '../../platform/db/open.js';
 import { AppError } from '../../platform/errors.js';
-import { nextNumber } from '../../platform/ranges.js';
+import { nextNumber, registerSequence } from '../../platform/ranges.js';
 import { appendEvent, createRecord, tombstoneRecord, updateRecord } from '../../platform/records.js';
 import { nowUtc } from '../../platform/time.js';
 import { getLocation as getOrgLocation, resolveParty } from '../m01-organization/index.js';
@@ -19,6 +19,7 @@ import { exists, getBalance, getLive, lastCost, netIssued, outstandingReservatio
 import * as S from './schemas.js';
 
 export const TRANSFER_SEQUENCE = 'transfer_no';
+registerSequence(TRANSFER_SEQUENCE, 'SLN-TR', 'Stock transfer number');
 const WO_TYPE = 'wrk.work_order';
 
 const blocked = (message: string, details?: Record<string, unknown>) => new AppError('WORKFLOW_BLOCKED', message, details);

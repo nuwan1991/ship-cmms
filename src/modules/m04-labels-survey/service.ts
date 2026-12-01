@@ -7,7 +7,7 @@ import type { ScopeRef } from '../../platform/contracts.js';
 import type { Db } from '../../platform/db/open.js';
 import { AppError } from '../../platform/errors.js';
 import { uuidv7 } from '../../platform/ids.js';
-import { nextNumber } from '../../platform/ranges.js';
+import { nextNumber, registerSequence } from '../../platform/ranges.js';
 import { appendEvent, createRecord, tombstoneRecord, updateRecord, writeAudit } from '../../platform/records.js';
 import { nowUtc } from '../../platform/time.js';
 import { createAsset, getAsset, resolveTag, type AstActor } from '../m03-assets/index.js';
@@ -19,6 +19,7 @@ import { exists, getLive, resolveLabel, toApi, TABLES, type Row } from './querie
 import * as S from './schemas.js';
 
 export const LABEL_SEQUENCE = 'label_no';
+registerSequence(LABEL_SEQUENCE, 'SLN-LB', 'QR label number');
 
 const blocked = (message: string, details?: Record<string, unknown>) => new AppError('WORKFLOW_BLOCKED', message, details);
 const missing = (what: string, id: unknown) => new AppError('DEPENDENCY_MISSING', `${what} ${String(id)} does not exist on this installation`, { entity: what, id });

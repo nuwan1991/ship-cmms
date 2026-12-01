@@ -31,7 +31,7 @@ Run it as a service so it starts with the machine (systemd on Linux, a scheduled
 
 ```
 npm run seed:demo-org          # optional demo ships and locations
-npm run asset-tags -- setup    # number ranges (see each module's CLI)
+npm run asset-tags -- setup    # optional: numbering needs no setup any more (DECISIONS D78)
 npm run label-numbers -- setup
 npm run work-numbers -- setup
 npm run store-numbers -- setup
@@ -49,7 +49,7 @@ On the new machine, install as above (steps 1 and 2, but **do not run `setup`**)
 npm run sync -- join --package package.json --url http://<hub address>:8080
 npm run sync -- run
 ```
-The first exchange brings the fleet reference data (the defect category list included), the ship's own records (its operational status and deployments included), the users provisioned to it and its number ranges. Status changes and deployments entered at the ship travel to the hub the same way. Delete the package file afterwards. Sign in with a user that the hub administrator linked to this installation.
+The first exchange brings the fleet reference data (the defect category list included), the ship's own records (its operational status and deployments included), and the users provisioned to it. Status changes and deployments entered at the ship travel to the hub the same way. Delete the package file afterwards. Sign in with a user that the hub administrator linked to this installation.
 
 **No network link?** Use files: at the hub, *Synchronization > Files (USB)* creates a file for the installation; on the ship, read it, then create a file for the hub and carry it back. Files are signed; a damaged or altered file is refused, and reading the same file twice does nothing.
 
@@ -69,7 +69,7 @@ With the application **stopped**:
 npm run ops -- verify  --file <backup file>
 npm run ops -- restore --file <backup file>
 ```
-The current database is kept first as a "before a restore" backup. Start the application and synchronize: a hub restored from an old backup tells each ship what it holds, and the ships send everything newer again. Do not hand out new number ranges until every installation has synchronized.
+The current database is kept first as a "before a restore" backup. Start the application and synchronize: a hub restored from an old backup tells each ship what it holds, and the ships send everything newer again.
 
 Replacing failed hardware: install on the new machine, copy the backup and the same-named data folder, and restore with `--allow-other-installation`. The new machine becomes that installation.
 
@@ -132,7 +132,7 @@ Folders named `data-…` are ignored by git, like `data`. Commands below are for
    $env:CMMS_DATA_DIR = "data-ship"; npm run sync -- join --package ship-package.json --url http://localhost:8080
    $env:CMMS_DATA_DIR = "data-ship"; npm run sync -- run
    ```
-   The first run brings the fleet lists, the ship's records, its users and its number ranges. The hub address is remembered, so later runs need no `--url`. Delete the package file afterwards.
+   The first run brings the fleet lists, the ship's records and its users. The hub address is remembered, so later runs need no `--url`. Delete the package file afterwards.
 5. Start the ship in its own terminal:
    ```
    $env:CMMS_DATA_DIR = "data-ship"; $env:CMMS_PORT = "8081"; npm run dev
@@ -175,4 +175,4 @@ Both machines must be the same kind (for example 64-bit Windows on both). For a 
    If `setup` was run there already, the restore refuses ("This backup belongs to a different installation"). Then add `--allow-other-installation`; the database that was there is kept as a "before a restore" backup.
 5. Start it (`npm start`) and sign in with the same users and passwords. Work continues from the moment of the backup. For ships and workshops to reach it over the local network, start it with `CMMS_HOST=0.0.0.0`; they then use `http://<its address>:8080`.
 
-**The installation moves; it is not copied.** The backup carries the installation's identity: its signing key, its number ranges and the records it owns. After the restore, the offline machine *is* that installation. Do not keep using the old copy: both would hand out the same equipment tag and work order numbers, and synchronization would report the clashes as conflicts. Rename or delete the old machine's `data` folder once the move is done.
+**The installation moves; it is not copied.** The backup carries the installation's identity: its signing key, its installation code, its number counters and the records it owns. After the restore, the offline machine *is* that installation. Do not keep using the old copy: both would hand out the same equipment tag and work order numbers, and synchronization would report the clashes as conflicts. Rename or delete the old machine's `data` folder once the move is done.

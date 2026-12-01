@@ -13,21 +13,21 @@ import { createFirstAdmin } from '../../src/modules/m02-identity/bootstrap.js';
 describe('M10 provisioning and sync', () => {
   it('enrols a ship and brings fleet reference data and its scoped records', async () => {
     const f = makeFleet();
-    const { ship } = addShip(f.hub, 'SHIP-A', f.shipAId);
+    const { ship } = addShip(f.hub, 'SHIPA', f.shipAId);
     addLocation(f.hub, f.shipAId, 'BRIDGE');
     addLocation(f.hub, f.shipBId, 'OTHER-SHIP-ROOM');
     const r = await syncOnce(ship.ctx, directTransport(f.hub));
     expect(r.rejected).toBe(0);
     expect(ship.rows('SELECT code FROM org_ship ORDER BY code').map((x) => x.code)).toEqual(['SHA', 'SHB']); // fleet reference: all ships
     expect(ship.rows('SELECT code FROM org_location').map((x) => x.code)).toEqual(['BRIDGE']);          // scoped data: own ship only
-    expect(ship.rows("SELECT status FROM sys_installation WHERE code = 'SHIP-A'")).toHaveLength(1);
-    expect(f.hub.rows("SELECT status FROM syn_peer WHERE code = 'SHIP-A'")[0]!.status).toBe('active');
+    expect(ship.rows("SELECT status FROM sys_installation WHERE code = 'SHIPA'")).toHaveLength(1);
+    expect(f.hub.rows("SELECT status FROM syn_peer WHERE code = 'SHIPA'")[0]!.status).toBe('active');
   });
 
   it('a section added at a ship reaches the hub and other followers of that ship, not other ships', async () => {
     const f = makeFleet();
-    const a = addShip(f.hub, 'SHIP-A', f.shipAId);
-    const b = addShip(f.hub, 'SHIP-B', f.shipBId);
+    const a = addShip(f.hub, 'SHIPA', f.shipAId);
+    const b = addShip(f.hub, 'SHIPB', f.shipBId);
     for (const s of [a, b]) await syncOnce(s.ship.ctx, directTransport(f.hub));
     createRecord(a.ship.wctx(), 'org.ship_section', { home_scope_id: f.shipAId, code: 'HULL', name: 'Hull' });
     await syncOnce(a.ship.ctx, directTransport(f.hub));
@@ -38,7 +38,7 @@ describe('M10 provisioning and sync', () => {
 
   it('is idempotent: a second run moves nothing', async () => {
     const f = makeFleet();
-    const { ship } = addShip(f.hub, 'SHIP-A', f.shipAId);
+    const { ship } = addShip(f.hub, 'SHIPA', f.shipAId);
     await syncOnce(ship.ctx, directTransport(f.hub));
     const again = await syncOnce(ship.ctx, directTransport(f.hub));
     expect(again.pulled).toBe(0);
@@ -47,9 +47,9 @@ describe('M10 provisioning and sync', () => {
 
   it('pushes ship records to the hub and delivers them to other subscribed installations, but not to unsubscribed ones', async () => {
     const f = makeFleet();
-    const a = addShip(f.hub, 'SHIP-A', f.shipAId);
-    const b = addShip(f.hub, 'SHIP-B', f.shipBId);
-    const c = addShip(f.hub, 'SHIP-C', f.shipAId); // also follows ship A
+    const a = addShip(f.hub, 'SHIPA', f.shipAId);
+    const b = addShip(f.hub, 'SHIPB', f.shipBId);
+    const c = addShip(f.hub, 'SHIPC', f.shipAId); // also follows ship A
     for (const s of [a, b, c]) await syncOnce(s.ship.ctx, directTransport(f.hub));
     addLocation(a.ship, f.shipAId, 'ENGINE-ROOM');
     const push = await syncOnce(a.ship.ctx, directTransport(f.hub));
@@ -65,8 +65,8 @@ describe('M10 provisioning and sync', () => {
 
   it('sends later versions, and a non-owner cannot change a record it received', async () => {
     const f = makeFleet();
-    const a = addShip(f.hub, 'SHIP-A', f.shipAId);
-    const c = addShip(f.hub, 'SHIP-C', f.shipAId);
+    const a = addShip(f.hub, 'SHIPA', f.shipAId);
+    const c = addShip(f.hub, 'SHIPC', f.shipAId);
     const loc = addLocation(a.ship, f.shipAId, 'STORE');
     for (const s of [a, c]) await syncOnce(s.ship.ctx, directTransport(f.hub));
     renameLocation(a.ship, loc.id as string, 'Main store');
@@ -78,14 +78,14 @@ describe('M10 provisioning and sync', () => {
 
   it('refuses a replica writing hub reference data, even by sending it', async () => {
     const f = makeFleet();
-    const { ship } = addShip(f.hub, 'SHIP-A', f.shipAId);
+    const { ship } = addShip(f.hub, 'SHIPA', f.shipAId);
     await syncOnce(ship.ctx, directTransport(f.hub));
     expect(codeOf(() => createRecord(ship.wctx(), 'org.ship', { fleet_id: f.fleetId, code: 'X', name: 'X' }))).toBe('NOT_OWNER');
   });
 
   it('treats an equal-version difference on owner data as a fork, quarantines it, and lets the owner decide', async () => {
     const f = makeFleet();
-    const { ship } = addShip(f.hub, 'SHIP-A', f.shipAId);
+    const { ship } = addShip(f.hub, 'SHIPA', f.shipAId);
     const loc = addLocation(ship, f.shipAId, 'STORE');
     await syncOnce(ship.ctx, directTransport(f.hub));
     // Tamper at the hub: same version, different content (a forked history).
@@ -110,7 +110,7 @@ describe('M10 provisioning and sync', () => {
 
   it('quarantines tampered or newer-schema changes and rejects bad signatures and hashes', async () => {
     const f = makeFleet();
-    const { ship } = addShip(f.hub, 'SHIP-A', f.shipAId);
+    const { ship } = addShip(f.hub, 'SHIPA', f.shipAId);
     const loc = addLocation(ship, f.shipAId, 'STORE');
     const row = ship.rows('SELECT * FROM org_location')[0]!;
     const base = { originInstallationId: ship.ctx.identity!.installationId, entityType: 'org.location', entityId: row.id, op: 'upsert' as const, version: 1, ownerInstallationId: ship.ctx.identity!.installationId, homeScopeId: f.shipAId, occurredAt: new Date().toISOString() };
@@ -125,7 +125,7 @@ describe('M10 provisioning and sync', () => {
     const hubRef = applyChange(f.hub.ctx, { ...base, entityType: 'org.ship', changeId: crypto.randomUUID(), schemaVersion: sv, payload: row, payloadHash: payloadHash(row) }, src);
     expect(hubRef).toMatchObject({ status: 'rejected', code: 'NOT_OWNER' });
     // A forged envelope (signed by another key) is refused by the hub.
-    const other = addShip(f.hub, 'SHIP-B', null).ship;
+    const other = addShip(f.hub, 'SHIPB', null).ship;
     const forged = signEnvelope(other.ctx.db, ship.ctx.identity!.installationId, 'pull', { cursor: 0 });
     expect(codeOf(() => handlePull(f.hub.ctx, forged))).toBe('FORBIDDEN');
     void loc;
@@ -135,7 +135,7 @@ describe('M10 provisioning and sync', () => {
 
   it('rejects a reply that is not signed by the hub', async () => {
     const f = makeFleet();
-    const { ship } = addShip(f.hub, 'SHIP-A', f.shipAId);
+    const { ship } = addShip(f.hub, 'SHIPA', f.shipAId);
     const impostor = makeFleet().hub; // a different hub with a different key
     const t = async (path: 'hello' | 'push' | 'pull', env: Parameters<ReturnType<typeof directTransport>>[1]) => {
       const res = await directTransport(f.hub)(path, env);
@@ -146,7 +146,7 @@ describe('M10 provisioning and sync', () => {
 
   it('backfills when a subscription grows, and stops delivering new records when it shrinks', async () => {
     const f = makeFleet();
-    const { ship } = addShip(f.hub, 'SHIP-A', f.shipAId);
+    const { ship } = addShip(f.hub, 'SHIPA', f.shipAId);
     addLocation(f.hub, f.shipBId, 'B-ROOM');
     await syncOnce(ship.ctx, directTransport(f.hub));
     expect(ship.rows('SELECT 1 FROM org_location')).toHaveLength(0);
@@ -161,7 +161,7 @@ describe('M10 provisioning and sync', () => {
 
   it('re-sends what a restored hub has lost', async () => {
     const f = makeFleet();
-    const { ship } = addShip(f.hub, 'SHIP-A', f.shipAId);
+    const { ship } = addShip(f.hub, 'SHIPA', f.shipAId);
     addLocation(ship, f.shipAId, 'STORE');
     await syncOnce(ship.ctx, directTransport(f.hub));
     // Simulate a hub restored from an older backup: it forgets what it accepted from this ship.
@@ -173,16 +173,16 @@ describe('M10 provisioning and sync', () => {
 
   it('refuses a decommissioned installation', async () => {
     const f = makeFleet();
-    const { ship } = addShip(f.hub, 'SHIP-A', f.shipAId);
+    const { ship } = addShip(f.hub, 'SHIPA', f.shipAId);
     await syncOnce(ship.ctx, directTransport(f.hub));
     decommissionPeer(f.hub.ctx, f.hub.wctx(), ship.ctx.identity!.installationId);
     await expect(syncOnce(ship.ctx, directTransport(f.hub))).rejects.toThrow(/decommissioned/);
-    expect(f.hub.rows("SELECT status FROM sys_installation WHERE code = 'SHIP-A'")[0]!.status).toBe('decommissioned');
+    expect(f.hub.rows("SELECT status FROM sys_installation WHERE code = 'SHIPA'")[0]!.status).toBe('decommissioned');
   });
 
   it('works through signed bundle files in both directions, in any order, and is replay-safe', async () => {
     const f = makeFleet();
-    const { ship } = addShip(f.hub, 'SHIP-A', f.shipAId);
+    const { ship } = addShip(f.hub, 'SHIPA', f.shipAId);
     addLocation(f.hub, f.shipAId, 'BRIDGE');
     const down = exportBundle(f.hub.ctx, { peerId: ship.ctx.identity!.installationId });
     const r1 = importBundle(ship.ctx, JSON.parse(JSON.stringify(down)));
@@ -208,7 +208,7 @@ describe('M10 provisioning and sync', () => {
 
   it('reports freshness and clock skew', async () => {
     const f = makeFleet();
-    const { ship } = addShip(f.hub, 'SHIP-A', f.shipAId);
+    const { ship } = addShip(f.hub, 'SHIPA', f.shipAId);
     expect(freshness(ship.ctx)).toMatchObject({ asOf: null, stale: true });
     addLocation(ship, f.shipAId, 'STORE');
     expect(freshness(ship.ctx).pendingOutbound).toBeGreaterThan(0);
@@ -219,7 +219,7 @@ describe('M10 provisioning and sync', () => {
 
   it('publishes an applied event so modules can rebuild derived data', async () => {
     const f = makeFleet();
-    const { ship } = addShip(f.hub, 'SHIP-A', f.shipAId);
+    const { ship } = addShip(f.hub, 'SHIPA', f.shipAId);
     const seen: string[] = [];
     ship.ctx.events.subscribe('sys.sync.applied', (e) => seen.push(...(e.payload as { entityTypes: string[] }).entityTypes));
     await syncOnce(ship.ctx, directTransport(f.hub));
@@ -229,8 +229,8 @@ describe('M10 provisioning and sync', () => {
   it('delivers a user\'s credential only to the installations the user is provisioned to, even when the credential was written first', async () => {
     const f = makeFleet();
     const admin = await createFirstAdmin(f.hub.ctx, { username: 'admin', password: 'Harbour-Master-123', displayName: 'Admin' });
-    const a = addShip(f.hub, 'SHIP-A', f.shipAId);
-    const b = addShip(f.hub, 'SHIP-B', f.shipBId);
+    const a = addShip(f.hub, 'SHIPA', f.shipAId);
+    const b = addShip(f.hub, 'SHIPB', f.shipBId);
     await syncOnce(a.ship.ctx, directTransport(f.hub));
     await syncOnce(b.ship.ctx, directTransport(f.hub));
     // Users and roles are visible everywhere, credentials nowhere yet.
@@ -248,8 +248,8 @@ describe('M10 provisioning and sync', () => {
 
   it('delivers a number range only to the installation it was granted to, even when granted after that ship last synchronized', async () => {
     const f = makeFleet();
-    const a = addShip(f.hub, 'SHIP-A', f.shipAId);
-    const b = addShip(f.hub, 'SHIP-B', f.shipBId);
+    const a = addShip(f.hub, 'SHIPA', f.shipAId);
+    const b = addShip(f.hub, 'SHIPB', f.shipBId);
     const w = f.hub.wctx();
     defineSequence(w, { code: 'equipment_tag', prefix: 'SLN-EQ', width: 8 });
     grantRange(w, { sequenceCode: 'equipment_tag', installationId: f.hub.ctx.identity!.installationId, size: 1000 });
@@ -263,6 +263,8 @@ describe('M10 provisioning and sync', () => {
     await syncOnce(b.ship.ctx, directTransport(f.hub));
     expect(a.ship.rows('SELECT range_start, range_end FROM sys_number_range')).toEqual([{ range_start: 1001, range_end: 1500 }]);
     expect(b.ship.rows('SELECT 1 FROM sys_number_range')).toHaveLength(0);
-    expect(nextNumber(a.ship.ctx.db, a.ship.ctx.identity!, 'equipment_tag').tag).toBe('SLN-EQ-00001001');
+    // D78: numbering no longer depends on ranges. Each ship numbers with its own code, using the width the hub defined.
+    expect(nextNumber(a.ship.ctx.db, a.ship.ctx.identity!, 'equipment_tag').tag).toBe('SLN-EQ-SHIPA-00000001');
+    expect(nextNumber(b.ship.ctx.db, b.ship.ctx.identity!, 'equipment_tag').tag).toBe('SLN-EQ-SHIPB-00000001');
   });
 });

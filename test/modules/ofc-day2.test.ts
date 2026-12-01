@@ -21,7 +21,7 @@ describe('M15 correspondence', () => {
       commandId: C, kind: 'incoming', officialRef: 'NHQ/ENG/45', letterDate: addDays(today, -5), receivedDate: addDays(today, -3), originator: 'NHQ', subject: 'Radar spares',
       replyRequired: true, replyDue: addDays(today, -1), matterId: m.id, actionUserId: 'u-officer',
     });
-    expect(inc.ref_no).toBe('COR-IN-00001');
+    expect(inc.ref_no).toBe('COR-IN-HQ-00001');
     expect(inc.status).toBe('received');
     let pending = listCorrespondence(a, { commandId: C, pending: 'true' });
     expect(pending.items.map((r) => r.id)).toEqual([inc.id]);
@@ -29,7 +29,7 @@ describe('M15 correspondence', () => {
     expect(listCorrespondence(a, { commandId: C, overdue: 'true' }).total).toBe(1);
 
     const out = createCorrespondence(a, { commandId: C, kind: 'outgoing', subject: 'Re: Radar spares', recipients: 'NHQ', replyToId: inc.id });
-    expect(out.ref_no).toBe('COR-OUT-00001');
+    expect(out.ref_no).toBe('COR-OUT-HQ-00001');
     expect(out.matter_id).toBe(m.id); // inherits the matter of the letter it answers
     expect(listCorrespondence(a, { commandId: C, pending: 'true' }).total).toBe(1); // a draft reply does not clear it
     setCorrespondenceStatus(a, out.id as string, { expectedVersion: 1, status: 'signed' });
@@ -38,7 +38,7 @@ describe('M15 correspondence', () => {
     pending = listCorrespondence(a, { commandId: C, pending: 'true' });
     expect(pending.total).toBe(0);
     expect((getCorrespondence(a, inc.id as string).replies as unknown[]).length).toBe(1);
-    expect(matterThread(a, m.id as string).letters.map((l) => l.ref_no)).toEqual(['COR-IN-00001', 'COR-OUT-00001']);
+    expect(matterThread(a, m.id as string).letters.map((l) => l.ref_no)).toEqual(['COR-IN-HQ-00001', 'COR-OUT-HQ-00001']);
     expect(timelineOf(env.ctx.db, 'ofc.correspondence', out.id as string).filter((e) => e.kind === 'status').map((e) => e.to_value)).toEqual(['signed', 'dispatched']);
     expect(codeOf(() => setCorrespondenceStatus(a, out.id as string, { expectedVersion: 3, status: 'received' }))).toBe('VALIDATION_FAILED');
   });
@@ -90,7 +90,7 @@ describe('M15 handover', () => {
     const env = makeOfcEnv();
     const a = env.hubActor();
     const p = createPacket(a, { commandId: env.commandId, appointment: 'SLE (E&T) II - North', fromName: 'Lt Cdr A', toName: 'Lt Cdr B', handoverDate: '2026-11-01', documentRef: 'HO/2026/01' });
-    expect(p.ref_no).toBe('HOV-0001');
+    expect(p.ref_no).toBe('HOV-HQ-0001');
     const rows = Array.from({ length: 50 }, (_, i) => ({ annexRef: `Annex A/${i + 1}`, category: 'pending_work', subject: `Item ${i + 1}`, previousStatus: 'Pending with NHQ', targetDate: i < 3 ? addDays(today, -2) : addDays(today, 30) }));
     rows[10] = { annexRef: 'Annex A/11', category: 'nonsense', subject: 'Bad category' } as never;
     rows[20] = { annexRef: 'Annex A/21', category: 'project', subject: '' } as never;

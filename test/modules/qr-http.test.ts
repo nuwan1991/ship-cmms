@@ -15,7 +15,7 @@ describe('M04 HTTP API', () => {
     const env = makeQrEnv({ devAuth: true });
     const asset = createAsset(env.hubActor(), { name: 'Pump', classificationId: env.eqClassId, homeShipId: env.shipId }).asset;
 
-    expect((await call(env, 'GET', `${BASE}/labels/remaining`)).json).toEqual({ sequence: 'label_no', remaining: 50 });
+    expect((await call(env, 'GET', `${BASE}/labels/remaining`)).json).toEqual({ sequence: 'label_no', remaining: 999_999 });
     const issued = await call(env, 'POST', `${BASE}/labels/issue`, { count: 3, shipId: env.shipId });
     expect(issued.status).toBe(201);
     expect(issued.json.items).toHaveLength(3);
@@ -62,10 +62,10 @@ describe('M04 HTTP API', () => {
     const labels = (await call(env, 'POST', `${BASE}/labels/issue`, { count: 1, shipId: env.shipId })).json.items;
     const conv = await call(env, 'POST', `${BASE}/survey-items/${item.json.id}/convert`, { expectedVersion: 1, classificationId: env.eqClassId, labelId: labels[0].id });
     expect(conv.status).toBe(200);
-    expect(conv.json.asset).toMatchObject({ name: 'Fire pump', assetTag: 'SLN-EQ-00000001' });
+    expect(conv.json.asset).toMatchObject({ name: 'Fire pump', assetTag: 'SLN-EQ-HQ-000001' });
 
     const scan = await call(env, 'POST', `${BASE}/surveys/${survey.json.id}/items`, { kind: 'scanned', labelNo: labels[0].labelNo });
-    expect(scan.json).toMatchObject({ assetTag: 'SLN-EQ-00000001' });
+    expect(scan.json).toMatchObject({ assetTag: 'SLN-EQ-HQ-000001' });
     const items = await call(env, 'GET', `${BASE}/surveys/${survey.json.id}/items`);
     expect(items.json.items).toHaveLength(2);
 

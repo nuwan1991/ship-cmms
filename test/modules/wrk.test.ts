@@ -43,9 +43,9 @@ describe('defects and repair cases', () => {
     const env = makeWrkEnv();
     const a = asset(env);
     const d1 = reportDefect(env.asHub(), { title: 'Leaking', assetId: id(a), severity: 'major' });
-    expect(d1).toMatchObject({ defectNo: 'SLN-DF-00000001', homeScopeId: env.shipId, status: 'open', severity: 'major', assetId: id(a) });
+    expect(d1).toMatchObject({ defectNo: 'SLN-DF-HQ-000001', homeScopeId: env.shipId, status: 'open', severity: 'major', assetId: id(a) });
     const pos = createAstEntity(env.hubActor(), 'position', { shipId: env.ship2Id, positionTag: '1', name: 'Pumps' });
-    expect(reportDefect(env.asHub(), { title: 'Noise', positionId: id(pos) })).toMatchObject({ homeScopeId: env.ship2Id, defectNo: 'SLN-DF-00000002' });
+    expect(reportDefect(env.asHub(), { title: 'Noise', positionId: id(pos) })).toMatchObject({ homeScopeId: env.ship2Id, defectNo: 'SLN-DF-HQ-000002' });
     expect(reportDefect(env.asHub(), { title: 'Smell', shipId: env.shipId }).homeScopeId).toBe(env.shipId);
     expect(codeOf(() => reportDefect(env.asHub(), { title: 'Nothing' }))).toBe('VALIDATION_FAILED');
     expect(codeOf(() => reportDefect(env.asHub(), { title: 'Mismatch', assetId: id(a), shipId: env.ship2Id }))).toBe('VALIDATION_FAILED');
@@ -57,7 +57,7 @@ describe('defects and repair cases', () => {
     const a = asset(env);
     const d1 = reportDefect(env.asHub(), { title: 'Leaking', assetId: id(a), severity: 'critical' });
     const out = convertDefect(env.asHub(), id(d1), { expectedVersion: 1 });
-    expect(out.repairCase).toMatchObject({ caseNo: 'SLN-RC-00000001', priority: 'urgent', assetId: id(a), title: 'Leaking' });
+    expect(out.repairCase).toMatchObject({ caseNo: 'SLN-RC-HQ-000001', priority: 'urgent', assetId: id(a), title: 'Leaking' });
     expect(out.defect).toMatchObject({ status: 'converted', repairCaseId: id(out.repairCase), version: 2 });
     expect(codeOf(() => convertDefect(env.asHub(), id(d1), { expectedVersion: 2 }))).toBe('WORKFLOW_BLOCKED');
     expect(codeOf(() => tombstoneDefect(env.asHub(), id(d1), { expectedVersion: 2, reason: 'x' }))).toBe('WORKFLOW_BLOCKED');
@@ -74,19 +74,17 @@ describe('defects and repair cases', () => {
     expect(codeOf(() => convertDefect(env.asHub(), id(d2), { expectedVersion: 99 }))).toBe('VERSION_CONFLICT');
   });
 
-  it('a ship reports only for itself; numbers come from its own range', () => {
+  it('a ship reports only for itself; numbers carry its own installation code', () => {
     const env = makeWrkEnv();
     const ship = env.asShip(env.shipId);
-    expect(codeOf(() => reportDefect(ship, { title: 'x', shipId: env.shipId }))).toBe('RANGE_EXHAUSTED');
-    env.grantWork(ship.wctx.installation.installationId, 5);
-    expect(reportDefect(ship, { title: 'Mine', shipId: env.shipId }).defectNo).toBe('SLN-DF-00000051');
+    expect(reportDefect(ship, { title: 'Mine', shipId: env.shipId }).defectNo).toBe(`SLN-DF-${ship.wctx.installation.code}-000001`);
     expect(codeOf(() => reportDefect(ship, { title: 'Theirs', shipId: env.ship2Id }))).toBe('NOT_OWNER');
   });
 
   it('a repair case closes only when its work orders are closed; reopening is explicit', () => {
     const env = makeWrkEnv();
     const c = createCase(env.asHub(), { title: 'Generator trips', shipId: env.shipId });
-    expect(c.caseNo).toBe('SLN-RC-00000001');
+    expect(c.caseNo).toBe('SLN-RC-HQ-000001');
     const w = wo(env, { repairCaseId: id(c) });
     expect(codeOf(() => closeCase(env.asHub(), id(c), {}))).toBe('WORKFLOW_BLOCKED');
     complete(env.asHub(), id(w));
@@ -97,7 +95,7 @@ describe('defects and repair cases', () => {
     expect(codeOf(() => caseProgress(env.asHub(), id(c), { to: 'on_hold' }))).toBe('WORKFLOW_BLOCKED');
     expect(codeOf(() => wo(env, { repairCaseId: id(c) }))).toBe('WORKFLOW_BLOCKED');
     expect((reopenCase(env.asHub(), id(c), { reason: 'Fault returned' }).axes as { closure: string }).closure).toBe('reopened');
-    expect(wo(env, { repairCaseId: id(c) }).woNo).toBe('SLN-WO-00000002');
+    expect(wo(env, { repairCaseId: id(c) }).woNo).toBe('SLN-WO-HQ-000002');
   });
 });
 
@@ -106,9 +104,9 @@ describe('work orders: four independent axes', () => {
     const env = makeWrkEnv();
     const a = asset(env);
     const w = wo(env, { assetId: id(a) });
-    expect(w).toMatchObject({ woNo: 'SLN-WO-00000001', homeScopeId: env.shipId, workType: 'corrective', priority: 'normal', operatingParty: { kind: 'ship', id: env.shipId }, executingParty: null });
+    expect(w).toMatchObject({ woNo: 'SLN-WO-HQ-000001', homeScopeId: env.shipId, workType: 'corrective', priority: 'normal', operatingParty: { kind: 'ship', id: env.shipId }, executingParty: null });
     expect(w.axes).toEqual({ progress: 'planned', approval: 'not_required', returnToService: 'not_assessed', closure: 'open' });
-    expect(resolveWorkOrderNo(env.ctx.db, 'sln-wo-00000001')?.id).toBe(id(w));
+    expect(resolveWorkOrderNo(env.ctx.db, 'sln-wo-hq-000001')?.id).toBe(id(w));
     expect(getWorkOrder(env.ctx.db, id(w))?.axes.progress).toBe('planned');
     expect(openWorkOrdersForAsset(env.ctx.db, id(a)).map((x) => x.id)).toEqual([id(w)]);
   });

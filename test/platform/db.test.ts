@@ -12,7 +12,7 @@ describe('migrations', () => {
     expect(all[0]).toMatchObject({ module: 'platform', id: '0001_core' });
     expect(applyMigrations(db, all)).toHaveLength(all.length);
     expect(applyMigrations(db, all)).toEqual([]);
-    expect(schemaVersions(db).platform).toBe(1);
+    expect(schemaVersions(db).platform).toBe(2);
   });
 
   it('rejects a migration edited after it was applied', () => {

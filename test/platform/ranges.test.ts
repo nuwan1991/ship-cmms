@@ -1,54 +1,42 @@
 import { describe, expect, it } from 'vitest';
 import { AppError } from '../../src/platform/errors.js';
-import { defineSequence, grantRange, nextNumber, rangeRemaining } from '../../src/platform/ranges.js';
-import { hubIdentity, makeEnv, shipIdentity } from '../helpers.js';
+import { assertInstallationCode, defineSequence, nextNumber, rangeRemaining, registerSequence } from '../../src/platform/ranges.js';
+import { exhaustNumbers, hubIdentity, makeEnv, shipIdentity } from '../helpers.js';
 
-const setup = () => {
-  const env = makeEnv();
-  defineSequence(env.ctx(hubIdentity), { code: 'equipment_tag', prefix: 'SLN-EQ', width: 8 });
-  return env;
-};
+registerSequence('test_seq', 'SLN-TS', 'Test sequence');
+const codeOf = (fn: () => unknown): string => { try { fn(); return 'NO_ERROR'; } catch (e) { return (e as AppError).code; } };
 
-describe('number ranges', () => {
-  it('issues permanent tags in the SLN-EQ-00000001 format from the installation\'s own range', () => {
-    const { db, ctx } = setup();
-    grantRange(ctx(hubIdentity), { sequenceCode: 'equipment_tag', installationId: shipIdentity.installationId, size: 3 });
-    expect(nextNumber(db, shipIdentity, 'equipment_tag')).toEqual({ value: 1, tag: 'SLN-EQ-00000001' });
-    expect(nextNumber(db, shipIdentity, 'equipment_tag').tag).toBe('SLN-EQ-00000002');
-    expect(rangeRemaining(db, shipIdentity, 'equipment_tag')).toBe(1);
+describe('installation-coded numbers (D78)', () => {
+  it('numbers locally with the installation code and no hub range', () => {
+    const { db } = makeEnv();
+    expect(nextNumber(db, hubIdentity, 'test_seq')).toEqual({ value: 1, tag: 'SLN-TS-HQ-000001' });
+    expect(nextNumber(db, hubIdentity, 'test_seq').tag).toBe('SLN-TS-HQ-000002');
+    expect(rangeRemaining(db, hubIdentity, 'test_seq')).toBe(999_997);
   });
 
-  it('grants non-overlapping ranges to different installations', () => {
-    const { db, ctx } = setup();
-    const a = grantRange(ctx(hubIdentity), { sequenceCode: 'equipment_tag', installationId: shipIdentity.installationId, size: 100 });
-    const b = grantRange(ctx(hubIdentity), { sequenceCode: 'equipment_tag', installationId: hubIdentity.installationId, size: 50 });
-    expect([a.range_start, a.range_end, b.range_start, b.range_end]).toEqual([1, 100, 101, 150]);
-    expect(nextNumber(db, hubIdentity, 'equipment_tag').value).toBe(101);
+  it('cannot collide between installations, because the code is part of the number', () => {
+    const { db } = makeEnv();
+    expect(nextNumber(db, hubIdentity, 'test_seq').tag).toBe('SLN-TS-HQ-000001');
+    expect(nextNumber(db, shipIdentity, 'test_seq').tag).toBe('SLN-TS-SHIP1-000001');
+    expect(nextNumber(db, hubIdentity, 'test_seq').tag).toBe('SLN-TS-HQ-000002');
   });
 
-  it('blocks overlapping ranges at the database level even if application code is bypassed', () => {
-    const { db, ctx } = setup();
-    grantRange(ctx(hubIdentity), { sequenceCode: 'equipment_tag', installationId: shipIdentity.installationId, size: 10 });
-    const ins = db.prepare(`INSERT INTO sys_number_range (id, owner_installation_id, created_at, created_by, created_installation_id, updated_at, updated_by,
-      sequence_code, allocated_to_installation_id, range_start, range_end) VALUES ('x','o','t','u','i','t','u','equipment_tag','s',?,?)`);
-    expect(() => ins.run(5, 20)).toThrow(/overlaps/);
+  it('uses a prefix and width the hub defined as data in place of the default', () => {
+    const { db, ctx } = makeEnv();
+    defineSequence(ctx(hubIdentity), { code: 'test_seq', prefix: 'NAVY-TS', width: 4 });
+    expect(nextNumber(db, hubIdentity, 'test_seq').tag).toBe('NAVY-TS-HQ-0001');
   });
 
-  it('reports exhaustion so the UI can ask the user to synchronize', () => {
-    const { db, ctx } = setup();
-    grantRange(ctx(hubIdentity), { sequenceCode: 'equipment_tag', installationId: shipIdentity.installationId, size: 1 });
-    nextNumber(db, shipIdentity, 'equipment_tag');
-    try {
-      nextNumber(db, shipIdentity, 'equipment_tag');
-      expect.unreachable();
-    } catch (e) {
-      expect((e as AppError).code).toBe('RANGE_EXHAUSTED');
-    }
+  it('reports exhaustion when every number of the width is used, and unknown sequences', () => {
+    const { db } = makeEnv();
+    exhaustNumbers(db, hubIdentity.installationId, 'test_seq');
+    expect(codeOf(() => nextNumber(db, hubIdentity, 'test_seq'))).toBe('RANGE_EXHAUSTED');
+    expect(rangeRemaining(db, hubIdentity, 'test_seq')).toBe(0);
+    expect(codeOf(() => nextNumber(db, hubIdentity, 'nope'))).toBe('DEPENDENCY_MISSING');
   });
 
-  it('refuses range grants from a non-hub installation and unknown sequences', () => {
-    const { ctx } = setup();
-    expect(() => grantRange(ctx(shipIdentity), { sequenceCode: 'equipment_tag', installationId: shipIdentity.installationId, size: 5 })).toThrow(/hub/);
-    expect(() => grantRange(ctx(hubIdentity), { sequenceCode: 'nope', installationId: shipIdentity.installationId, size: 5 })).toThrow(/not defined/);
+  it('accepts only short plain installation codes', () => {
+    for (const ok of ['HQ', 'NNC', 'UTH', 'P625', 'SHIP1']) expect(assertInstallationCode(ok)).toBe(ok);
+    for (const bad of ['H', 'SHIP-A', 'TOOLONG', 'nnc', 'A B']) expect(codeOf(() => assertInstallationCode(bad))).toBe('VALIDATION_FAILED');
   });
 });

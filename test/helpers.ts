@@ -8,6 +8,13 @@ import type { WriteContext } from '../src/platform/records.js';
 export const hubIdentity: LocalIdentity = { installationId: uuidv7(), kind: 'hub', code: 'HQ', name: 'Fleet HQ' };
 export const shipIdentity: LocalIdentity = { installationId: uuidv7(), kind: 'ship', code: 'SHIP1', name: 'Test Ship' };
 
+/** Use up an installation's numbers of a sequence, leaving `leave`, so the one after fails with RANGE_EXHAUSTED. */
+export function exhaustNumbers(db: Db, installationId: string, sequenceCode: string, leave = 0): void {
+  const w = (db.prepare('SELECT width FROM sys_number_sequence WHERE code = ? AND deleted_at IS NULL').get(sequenceCode) as { width: number } | undefined)?.width ?? 6;
+  db.prepare(`INSERT INTO sys_number_counter (installation_id, sequence_code, next_value) VALUES (?, ?, ?)
+    ON CONFLICT(installation_id, sequence_code) DO UPDATE SET next_value = excluded.next_value`).run(installationId, sequenceCode, 10 ** w - leave);
+}
+
 export interface TestEnv {
   db: Db;
   registry: EntityRegistry;

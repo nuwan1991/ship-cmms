@@ -4,7 +4,7 @@
  */
 import type { Authorizer } from '../../platform/authz.js';
 import { AppError } from '../../platform/errors.js';
-import { defineSequence, grantRange } from '../../platform/ranges.js';
+import { defineSequence, grantRange, NUMBER_WIDTH } from '../../platform/ranges.js';
 import type { WriteContext } from '../../platform/records.js';
 import { findLocationByCode, findPartyByCode } from '../m01-organization/index.js';
 import { findAssetByName } from '../m03-assets/index.js';
@@ -12,7 +12,7 @@ import type { Actor } from './actor.js';
 import { addSurveyItem, createTemplate, issueLabels, assignLabel, LABEL_SEQUENCE, startSurvey } from './service.js';
 
 export const DEFAULT_LABEL_PREFIX = 'SLN-LB';
-export const DEFAULT_LABEL_WIDTH = 8;
+export const DEFAULT_LABEL_WIDTH = NUMBER_WIDTH;
 
 const allowAll: Authorizer = { name: 'seed-allow', check: () => ({ allowed: true }) };
 

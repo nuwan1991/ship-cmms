@@ -34,7 +34,7 @@ describe('labels', () => {
   it('issues reserved labels from the installation range, in order', () => {
     const env = makeQrEnv();
     const out = issueLabels(env.hubActor(), { count: 3 });
-    expect(out.map((l) => l.labelNo)).toEqual(['SLN-LB-00000001', 'SLN-LB-00000002', 'SLN-LB-00000003']);
+    expect(out.map((l) => l.labelNo)).toEqual(['SLN-LB-HQ-000001', 'SLN-LB-HQ-000002', 'SLN-LB-HQ-000003']);
     expect(out.every((l) => l.state === 'reserved' && !l.assetId)).toBe(true);
   });
 
@@ -51,9 +51,9 @@ describe('labels', () => {
     const [l] = issueLabels(env.hubActor(), { count: 1 });
     const done = assignLabel(env.hubActor(), id(l!), { expectedVersion: 1, assetTag: a.asset_tag ?? a.assetTag });
     expect(done).toMatchObject({ state: 'assigned', assetId: a.id, version: 2 });
-    expect(labelForAsset(env.ctx.db, id(a))?.labelNo).toBe('SLN-LB-00000001');
-    expect(resolveLabel(env.ctx.db, 'sln-lb-00000001')).toMatchObject({ state: 'assigned', assetId: a.id });
-    expect(sql(env, 'SELECT asset_tag FROM ast_asset WHERE id = ?', a.id)[0]!.asset_tag).toBe('SLN-EQ-00000001');
+    expect(labelForAsset(env.ctx.db, id(a))?.labelNo).toBe('SLN-LB-HQ-000001');
+    expect(resolveLabel(env.ctx.db, 'sln-lb-hq-000001')).toMatchObject({ state: 'assigned', assetId: a.id });
+    expect(sql(env, 'SELECT asset_tag FROM ast_asset WHERE id = ?', a.id)[0]!.asset_tag).toBe('SLN-EQ-HQ-000001');
   });
 
   it('enforces one live label per asset, reserved-only assignment and optimistic versions', () => {
@@ -76,10 +76,10 @@ describe('labels', () => {
     expect(codeOf(() => voidLabel(env.hubActor(), id(l1!), { expectedVersion: 2, reason: '  ' }))).toBe('VALIDATION_FAILED');
     expect(voidLabel(env.hubActor(), id(l1!), { expectedVersion: 2, reason: 'Water damaged' })).toMatchObject({ state: 'void', voidReason: 'Water damaged' });
     expect(labelForAsset(env.ctx.db, id(a))).toBeNull();
-    expect(resolveLabel(env.ctx.db, 'SLN-LB-00000001')?.state).toBe('void');
+    expect(resolveLabel(env.ctx.db, 'SLN-LB-HQ-000001')?.state).toBe('void');
     expect(codeOf(() => voidLabel(env.hubActor(), id(l1!), { expectedVersion: 3, reason: 'again' }))).toBe('WORKFLOW_BLOCKED');
     expect(assignLabel(env.hubActor(), id(l2!), { expectedVersion: 1, assetId: id(a) }).state).toBe('assigned');
-    expect(issueLabels(env.hubActor(), { count: 1 })[0]!.labelNo).toBe('SLN-LB-00000003');
+    expect(issueLabels(env.hubActor(), { count: 1 })[0]!.labelNo).toBe('SLN-LB-HQ-000003');
   });
 
   it('records print jobs: first print, then reprint; void labels cannot be printed; sheets are split to A4 grids', () => {
@@ -90,7 +90,7 @@ describe('labels', () => {
     const first = printLabels(env.hubActor(), { labelIds: labels.map(id), columns: 2, rows: 2 });
     expect(first.perSheet).toBe(4);
     expect(first.sheets.map((s) => s.cells.length)).toEqual([4, 1]);
-    expect(first.sheets[0]!.cells[0]).toMatchObject({ labelNo: 'SLN-LB-00000001', assetTag: 'SLN-EQ-00000001', reprint: false });
+    expect(first.sheets[0]!.cells[0]).toMatchObject({ labelNo: 'SLN-LB-HQ-000001', assetTag: 'SLN-EQ-HQ-000001', reprint: false });
     expect(first.sheets[0]!.cells[0]!.svg).toMatch(/^<svg[^>]*>.*<path d="M/);
     const again = printLabels(env.hubActor(), { labelIds: [id(labels[0]!)] });
     expect(again.sheets[0]!.cells[0]!.reprint).toBe(true);
@@ -108,11 +108,9 @@ describe('labels', () => {
     expect(sql(env, "SELECT COUNT(*) n FROM sys_audit_event WHERE outcome = 'denied' AND action = 'denied:qr.label.create'")[0]!.n).toBe(1);
   });
 
-  it('a ship issues labels only from its own range and only for itself', () => {
+  it('a ship issues labels with its own code and only for itself', () => {
     const env = makeQrEnv();
     const ship = env.shipActor(env.shipId);
-    expect(codeOf(() => issueLabels(ship, { count: 1 }))).toBe('RANGE_EXHAUSTED');
-    env.grantLabels(ship.wctx.installation.installationId, 10);
     expect(issueLabels(ship, { count: 2, shipId: env.shipId })).toHaveLength(2);
     expect(codeOf(() => issueLabels(ship, { count: 1, shipId: env.ship2Id }))).toBe('NOT_OWNER');
     // the hub cannot edit a label that the ship's installation owns
@@ -147,8 +145,8 @@ describe('compartment surveys', () => {
     expect(s).toMatchObject({ homeScopeId: env.shipId, status: 'open' });
     expect(codeOf(() => startSurvey(env.hubActor(), { locationId: loc }))).toBe('DUPLICATE');
 
-    const scanned = addSurveyItem(env.hubActor(), id(s), { kind: 'scanned', labelNo: 'sln-lb-00000001', observedStatus: 'under_repair', answers: { ok: false } });
-    expect(scanned).toMatchObject({ kind: 'scanned', assetId: id(a), labelNo: 'SLN-LB-00000001', answers: { ok: false } });
+    const scanned = addSurveyItem(env.hubActor(), id(s), { kind: 'scanned', labelNo: 'sln-lb-hq-000001', observedStatus: 'under_repair', answers: { ok: false } });
+    expect(scanned).toMatchObject({ kind: 'scanned', assetId: id(a), labelNo: 'SLN-LB-HQ-000001', answers: { ok: false } });
     expect(codeOf(() => addSurveyItem(env.hubActor(), id(s), { kind: 'scanned', assetId: id(a) }))).toBe('DUPLICATE');
     expect(codeOf(() => addSurveyItem(env.hubActor(), id(s), { kind: 'scanned', labelNo: l2!.labelNo }))).toBe('WORKFLOW_BLOCKED'); // reserved, not on an asset
     expect(codeOf(() => addSurveyItem(env.hubActor(), id(s), { kind: 'scanned', labelNo: 'SLN-LB-77777777' }))).toBe('NOT_FOUND');
@@ -178,9 +176,9 @@ describe('compartment surveys', () => {
     const s = startSurvey(env.hubActor(), { locationId: loc });
     const item = addSurveyItem(env.hubActor(), id(s), { kind: 'pending', description: 'Bilge pump', manufacturer: 'Acme', model: 'BP-1', serialNumber: 'S-77', observedStatus: 'under_repair' });
     const out = convertSurveyItem(env.hubActor(), id(item), { expectedVersion: 1, classificationId: env.eqClassId, labelId: id(label!) });
-    expect(out.asset).toMatchObject({ name: 'Bilge pump', assetTag: 'SLN-EQ-00000001', serialNumber: 'S-77', homeScopeId: env.shipId });
-    expect(out.item).toMatchObject({ convertedAssetId: out.asset.id, labelNo: 'SLN-LB-00000001' });
-    expect(labelForAsset(env.ctx.db, out.asset.id as string)?.labelNo).toBe('SLN-LB-00000001');
+    expect(out.asset).toMatchObject({ name: 'Bilge pump', assetTag: 'SLN-EQ-HQ-000001', serialNumber: 'S-77', homeScopeId: env.shipId });
+    expect(out.item).toMatchObject({ convertedAssetId: out.asset.id, labelNo: 'SLN-LB-HQ-000001' });
+    expect(labelForAsset(env.ctx.db, out.asset.id as string)?.labelNo).toBe('SLN-LB-HQ-000001');
     const state = sql(env, 'SELECT asset_status, location_id, custody_party_kind, custody_party_id FROM ast_asset_current WHERE asset_id = ?', out.asset.id)[0];
     expect(state).toEqual({ asset_status: 'under_repair', location_id: loc, custody_party_kind: 'ship', custody_party_id: env.shipId });
     expect(codeOf(() => convertSurveyItem(env.hubActor(), id(item), { expectedVersion: 2, classificationId: env.eqClassId }))).toBe('WORKFLOW_BLOCKED');

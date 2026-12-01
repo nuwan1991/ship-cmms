@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { exhaustNumbers } from '../helpers.js';
 import { changeProgress, closeWorkOrder } from '../../src/modules/m05-work/service.js';
 import { getWorkOrder } from '../../src/modules/m05-work/index.js';
 import { applyRemap, loadStandardCatalogue } from '../../src/modules/m03-assets/classification-merge.js';
@@ -182,14 +183,14 @@ describe('calendar plans generate preventive work orders', () => {
 
   it('reports an exhausted work-number range instead of failing the whole run', () => {
     const env = makePmEnv();
-    env.ctx.db.prepare("UPDATE sys_number_range SET range_end = range_start WHERE sequence_code = 'work_order_no'").run();
+    exhaustNumbers(env.ctx.db, env.hub.installationId, 'work_order_no', 1);
     const a = env.hubActor();
     const asset = env.pmAsset();
     for (const c of ['A', 'B']) createPlan(a, { code: c, title: c, assetId: asset, triggerKind: 'calendar', intervalDays: 10, startAt: daysAgo(30) });
     const r = generateDue(a, {});
     expect(r.generated).toHaveLength(1);
     expect(r.skipped).toHaveLength(1);
-    expect(r.skipped[0]!.reason).toMatch(/synchronize/);
+    expect(r.skipped[0]!.reason).toMatch(/numbers of this installation are used/);
   });
 });
 

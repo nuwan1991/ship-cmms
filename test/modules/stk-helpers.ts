@@ -1,5 +1,7 @@
 import { register } from '../../src/modules/m07-stores/index.js';
-import { ensureStoreSequence, grantStoreRange } from '../../src/modules/m07-stores/seed.js';
+import { ensureStoreSequence } from '../../src/modules/m07-stores/seed.js';
+import { TRANSFER_SEQUENCE } from '../../src/modules/m07-stores/service.js';
+import { exhaustNumbers } from '../helpers.js';
 import { createWorkOrder } from '../../src/modules/m05-work/index.js';
 import { createLocation, createPart } from '../../src/modules/m07-stores/service.js';
 import { makeWrkEnv, type WrkEnv } from './wrk-helpers.js';
@@ -19,8 +21,8 @@ export function makeStkEnv(opts: { devAuth?: boolean; hubTransfers?: number } = 
   const env = makeWrkEnv(opts);
   register(env.ctx, env.app);
   ensureStoreSequence(env.hubActor().wctx);
-  const grantStore = (installationId: string, size: number) => void grantStoreRange(env.hubActor().wctx, installationId, size);
-  if (opts.hubTransfers !== 0) grantStore(env.hub.installationId, opts.hubTransfers ?? 50);
+  const grantStore = (installationId: string, size: number) => exhaustNumbers(env.ctx.db, installationId, TRANSFER_SEQUENCE, size);
+  if (opts.hubTransfers !== undefined) grantStore(env.hub.installationId, opts.hubTransfers);
   let n = 0;
   return {
     ...env,

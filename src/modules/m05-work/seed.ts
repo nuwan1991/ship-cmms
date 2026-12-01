@@ -4,7 +4,7 @@
  */
 import type { Authorizer } from '../../platform/authz.js';
 import { AppError } from '../../platform/errors.js';
-import { defineSequence, grantRange } from '../../platform/ranges.js';
+import { defineSequence, grantRange, NUMBER_WIDTH } from '../../platform/ranges.js';
 import type { WriteContext } from '../../platform/records.js';
 import { findPartyByCode } from '../m01-organization/index.js';
 import { findAssetByName } from '../m03-assets/index.js';
@@ -20,7 +20,7 @@ export const SEQUENCES = [
   { code: REPAIR_CASE_SEQUENCE, prefix: 'SLN-RC', description: 'Repair case number' },
   { code: DEFECT_SEQUENCE, prefix: 'SLN-DF', description: 'Defect number' },
 ] as const;
-export const DEFAULT_WIDTH = 8;
+export const DEFAULT_WIDTH = NUMBER_WIDTH;
 
 const allowAll: Authorizer = { name: 'seed-allow', check: () => ({ allowed: true }) };
 
