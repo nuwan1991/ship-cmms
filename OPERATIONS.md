@@ -77,6 +77,18 @@ Never provision a new machine for a ship that still has unsent changes: first cr
 
 ## 7. Upgrade
 
+**On Windows, `UPDATE.bat` does steps 1–3 below in one go.** Close the CMMS window (or run `UPDATE.bat -StopRunning`) and double-click it. It backs up every installation in the folder (`data` and `data-test`), gets the new program (`git pull` in a git clone; otherwise the GitHub ZIP, or `-ZipFile <file>` for a ZIP from the HQ USB drive), downloads parts only when they changed, builds, applies the database changes and runs the data checks. Data folders, backups and `.env` are never touched. If anything fails it stops before the database is changed and says how to go back. Everything is written to `update.log`.
+
+Unattended, for example from a Claude Code session running on that computer through Remote Control (call the script directly, because the `.bat` waits for a key at the end):
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\update.ps1 -StopRunning -Start
+```
+
+Other options: `-Branch master`, `-Zip`, `-ZipFile <file>`, `-SkipPull`, `-Rebuild`, `-SkipBackup`, `-Port`. `-Start` opens `START-NETWORK.bat` in a new window; on a computer where that has never run, run it by hand once first (it asks about the firewall). After updating, still do the version-specific steps below and in [RELEASE_NOTES.md](RELEASE_NOTES.md).
+
+By hand:
+
 1. Take a backup (`npm run ops -- backup`) and copy it away.
 2. Stop the application, install the new version (`git pull`, `npm ci`, `npm run web:install`, `npm run web:build`, `npm run build:server`).
 3. Start it. Pending database changes are applied at start, **after an automatic backup** (named `pre_upgrade`). `npm run migrate` does the same without starting.

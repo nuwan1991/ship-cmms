@@ -12,6 +12,7 @@ The test data lives in its own folder, **`data-test`**. The real data folder, `d
 | `START-TEST.bat` | Every later time: starts the test installation and opens the browser. Close the window to stop it. |
 | `RESET-TEST.bat` | Throws the test data away and loads fresh demo data (no rebuild). Use it to start a test round again from a known state. |
 | `START-NETWORK.bat` | Starts it so that **other computers on the network** can use it too, and shows the address to type on them (for example `http://192.168.1.25:8080`). The first time it offers to open the port in the Windows firewall (needs administrator approval). Uses the real installation (`data`) if there is one, otherwise the test one. |
+| `UPDATE.bat` | Updates the program to the newest version later: backs up first, gets the new code, builds, applies the database changes. Close the CMMS first. See [OPERATIONS.md §7](OPERATIONS.md#7-upgrade). |
 
 ### Steps
 
