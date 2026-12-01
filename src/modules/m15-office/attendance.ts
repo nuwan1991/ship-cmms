@@ -29,7 +29,29 @@ export const MarkInput = z.strictObject({
   commandId: z.uuid(), date: LocalDate,
   entries: z.array(z.strictObject({ personId: z.uuid(), status: z.enum(ATTENDANCE_STATUSES), remarks: z.string().trim().max(300).nullable().optional() })).min(1).max(500),
 });
-export const SummaryQuery = z.strictObject({ commandId: z.uuid(), from: LocalDate.optional(), to: LocalDate.optional(), date: LocalDate.optional() });
+/** Personnel categories for the summary, from the person's rank (see rankCategory). */
+export const PERSON_CATEGORIES = ['officer', 'senior', 'junior'] as const;
+export type PersonCategory = (typeof PERSON_CATEGORIES)[number];
+export const SummaryQuery = z.strictObject({
+  commandId: z.uuid(), from: LocalDate.optional(), to: LocalDate.optional(), date: LocalDate.optional(),
+  /** Only this category of people; omitted = everyone. */
+  category: z.enum(PERSON_CATEGORIES).optional(),
+});
+
+const OFFICER_RANKS = new Set(['ADM', 'VADM', 'RADM', 'CDRE', 'CAPT', 'CDR', 'LCDR', 'LT', 'SLT', 'ASLT', 'MID', 'ACTSLT']);
+const SENIOR_RATES = new Set(['MCPO', 'MCA', 'FCPO', 'CPO', 'CA', 'PO']);
+/**
+ * Officer, senior sailor or junior sailor from the rank as written in the personnel register, e.g. "LCDR (L)", "CPO (RL)",
+ * "REA II", "LREM". Officers: commissioned ranks. Senior sailors: petty officers and above, and artificers (EA, REA ...).
+ * Everyone else (leading rates and below, or no rank) is a junior sailor.
+ */
+export function rankCategory(rank: string | null | undefined): PersonCategory {
+  const r = String(rank ?? '').toUpperCase().replace(/\(.*?\)/g, ' ').replace(/^A\//, '').trim();
+  const first = r.split(/\s+/)[0] ?? '';
+  if (OFFICER_RANKS.has(first.replace(/[^A-Z]/g, ''))) return 'officer';
+  if (SENIOR_RATES.has(first) || /^[A-Z]{0,2}EA$/.test(first)) return 'senior';
+  return 'junior';
+}
 
 /** Units the user may work with: everything with ofc.scope.all, otherwise their own unit, the units they lead, and below. */
 function visibleUnits(a: Actor, commandId: string): Set<string> | null {
@@ -120,49 +142,69 @@ export function attendanceSummary(a: Actor, input: unknown) {
   if (days > MAX_RANGE_DAYS) throw new AppError('VALIDATION_FAILED', `Choose at most ${MAX_RANGE_DAYS} days`);
   const db = a.wctx.db;
   const tree = unitTree(db, q.commandId);
-  const own = new Map<string, Counts>(tree.map((u) => [u.id as string, emptyCounts()]));
-  for (const r of db.prepare(`SELECT p.unit_id, COUNT(*) AS n FROM ofc_person p WHERE ${activeStaffSql} GROUP BY p.unit_id`).all(q.commandId) as Array<{ unit_id: string | null; n: number }>) {
-    const c = r.unit_id ? own.get(r.unit_id) : undefined;
-    if (c) c.strength += r.n;
-  }
-  for (const r of db.prepare(`SELECT unit_id, status, COUNT(*) AS n FROM ${A} WHERE command_id = ? AND deleted_at IS NULL AND att_date BETWEEN ? AND ? GROUP BY unit_id, status`).all(q.commandId, from, to) as Array<{ unit_id: string | null; status: AttendanceStatus; n: number }>) {
-    const c = r.unit_id ? own.get(r.unit_id) : undefined;
-    if (!c) continue;
-    c[r.status] += r.n;
-    c.marked += r.n;
-    if (AT_WORK.includes(r.status)) c.atWork += r.n;
-  }
-  // Not marked: today's people of the unit, for each day of the period, without a mark that day.
-  for (const r of db.prepare(
-    `SELECT p.unit_id, COUNT(a.id) AS n FROM ofc_person p JOIN ${A} a ON a.person_id = p.id AND a.deleted_at IS NULL AND a.att_date BETWEEN ? AND ?
-      WHERE ${activeStaffSql} GROUP BY p.unit_id`,
-  ).all(from, to, q.commandId) as Array<{ unit_id: string | null; n: number }>) {
-    const c = r.unit_id ? own.get(r.unit_id) : undefined;
-    if (c) c.notMarked -= r.n;
-  }
-  for (const c of own.values()) c.notMarked = Math.max(0, c.notMarked + c.strength * days);
-
+  const staff = db.prepare(`SELECT p.id, p.unit_id, p.rank FROM ofc_person p WHERE ${activeStaffSql}`).all(q.commandId) as Array<{ id: string; unit_id: string | null; rank: string | null }>;
+  const marks = db.prepare(
+    `SELECT a.unit_id, a.status, a.person_id, p.rank FROM ${A} a LEFT JOIN ofc_person p ON p.id = a.person_id
+      WHERE a.command_id = ? AND a.deleted_at IS NULL AND a.att_date BETWEEN ? AND ?`,
+  ).all(q.commandId, from, to) as Array<{ unit_id: string | null; status: AttendanceStatus; person_id: string; rank: string | null }>;
   const kids = new Map<string, string[]>();
   for (const u of tree) if (u.parent_id) kids.set(u.parent_id as string, [...(kids.get(u.parent_id as string) ?? []), u.id as string]);
-  const total = new Map<string, Counts>();
-  const sum = (id: string): Counts => {
-    const hit = total.get(id);
-    if (hit) return hit;
-    const t = emptyCounts();
-    addInto(t, own.get(id) ?? emptyCounts());
-    for (const k of kids.get(id) ?? []) addInto(t, sum(k));
-    total.set(id, t);
-    return t;
-  };
   const vis = visibleUnits(a, q.commandId);
-  const office = emptyCounts();
-  for (const u of tree) if (!u.parent_id || !own.has(u.parent_id as string)) addInto(office, sum(u.id as string));
+
+  /** Own and rolled-up figures per unit for the people a category filter lets through. */
+  const tally = (only: PersonCategory | undefined) => {
+    const keep = (rank: string | null) => !only || rankCategory(rank) === only;
+    const own = new Map<string, Counts>(tree.map((u) => [u.id as string, emptyCounts()]));
+    const activeUnit = new Map<string, string | null>();
+    for (const p of staff) {
+      if (!keep(p.rank)) continue;
+      activeUnit.set(p.id, p.unit_id);
+      const c = p.unit_id ? own.get(p.unit_id) : undefined;
+      if (c) c.strength += 1;
+    }
+    for (const m of marks) {
+      if (!keep(m.rank)) continue;
+      const c = m.unit_id ? own.get(m.unit_id) : undefined;
+      if (c) {
+        c[m.status] += 1;
+        c.marked += 1;
+        if (AT_WORK.includes(m.status)) c.atWork += 1;
+      }
+      // Not marked: today's people of the unit, for each day of the period, without a mark that day.
+      const pu = activeUnit.get(m.person_id);
+      const pc = pu ? own.get(pu) : undefined;
+      if (pc) pc.notMarked -= 1;
+    }
+    for (const c of own.values()) c.notMarked = Math.max(0, c.notMarked + c.strength * days);
+    const total = new Map<string, Counts>();
+    const sum = (id: string): Counts => {
+      const hit = total.get(id);
+      if (hit) return hit;
+      const t = emptyCounts();
+      addInto(t, own.get(id) ?? emptyCounts());
+      for (const k of kids.get(id) ?? []) addInto(t, sum(k));
+      total.set(id, t);
+      return t;
+    };
+    // Everything the user may see: the whole office, or the top-most of their visible units.
+    const seen = emptyCounts();
+    for (const u of tree) {
+      const id = u.id as string, parent = (u.parent_id as string | null) ?? null;
+      const top = vis ? vis.has(id) && !(parent && vis.has(parent)) : !parent || !own.has(parent);
+      if (top) addInto(seen, sum(id));
+    }
+    return { own, sum, seen };
+  };
+
+  const main = tally(q.category);
   return {
-    from, to, days, statuses: ATTENDANCE_STATUSES, atWork: AT_WORK,
+    from, to, days, statuses: ATTENDANCE_STATUSES, atWork: AT_WORK, category: q.category ?? null,
     units: tree.filter((u) => !vis || vis.has(u.id as string)).map((u) => ({
       id: u.id, code: u.code, name: u.name, level: u.level, depth: u.depth, path: u.path, parentId: u.parent_id ?? null,
-      own: own.get(u.id as string), total: sum(u.id as string),
+      own: main.own.get(u.id as string), total: main.sum(u.id as string),
     })),
-    office: vis ? null : office,
+    office: vis ? null : main.seen,
+    /** Officers, senior sailors and junior sailors across everything the user may see. */
+    byCategory: Object.fromEntries(PERSON_CATEGORIES.map((c) => [c, tally(c).seen])) as Record<PersonCategory, Counts>,
   };
 }

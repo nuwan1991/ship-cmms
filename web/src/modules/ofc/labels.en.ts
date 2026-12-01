@@ -173,5 +173,7 @@ export const ofcLabelsEn: Record<string, string> = {
   'ofc.att.with_below': 'Include units below (workshops into section, sections into department)', 'ofc.att.summary_title': 'Attendance summary',
   'ofc.att.hint_day': 'Figures are people for the day.', 'ofc.att.hint_mandays': 'Figures are man-days over {n} days.',
   'ofc.att.hint_rollup': 'Each row includes the units under it.', 'ofc.att.hint_own': "Each row shows only the unit's own people.",
+  'ofc.att.category': 'Personnel', 'ofc.att.by_category': 'By officers, senior sailors and junior sailors',
+  'ofc.att.cat.all': 'Everyone', 'ofc.att.cat.officer': 'Officers', 'ofc.att.cat.senior': 'Senior sailors', 'ofc.att.cat.junior': 'Junior sailors',
   'ofc.att.col_unit': 'Unit', 'ofc.att.col_strength': 'Strength', 'ofc.att.col_at_work': 'At work', 'ofc.att.office_total': 'Whole office',
 };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { makeActor } from '../../src/modules/m15-office/actor.js';
-import { attendanceSheet, attendanceSummary, markAttendance } from '../../src/modules/m15-office/attendance.js';
+import { attendanceSheet, attendanceSummary, markAttendance, rankCategory } from '../../src/modules/m15-office/attendance.js';
 import { addDays, todayLocal } from '../../src/modules/m15-office/common.js';
 import { addDutyPeriod, createPerson, updatePerson } from '../../src/modules/m15-office/persons.js';
 import { createUnit } from '../../src/modules/m15-office/service.js';
@@ -85,5 +85,34 @@ describe('M15 daily attendance', () => {
     expect(attendanceSheet(o.oic, { commandId: o.C, unitId: o.units.pabx, date: today }).rows.map((r) => r.name)).toContain('RADAR TWO');
     updatePerson(o.oic, o.people.f1, { expectedVersion: 1, dutyStatus: 'transferred' });
     expect(attendanceSummary(o.oic, { commandId: o.C, date: today }).units.find((u) => u.id === o.units.fw)!.total.strength).toBe(0);
+  });
+
+  it('classifies ranks as officers, senior sailors and junior sailors', () => {
+    const cases: Array<[string | null, string]> = [
+      ['CAPT (L)', 'officer'], ['LCDR (L)', 'officer'], ['LT (L)', 'officer'], ['SLT', 'officer'],
+      ['MCA (RL)', 'senior'], ['FCPO', 'senior'], ['CPO (RL)', 'senior'], ['CA (L)', 'senior'], ['PO', 'senior'], ['REA I', 'senior'], ['EA III', 'senior'],
+      ['LREM', 'junior'], ['LEM', 'junior'], ['REM II', 'junior'], ['EM I', 'junior'], ['LTA', 'junior'], ['TA I', 'junior'], ['WTR I', 'junior'], [null, 'junior'],
+    ];
+    for (const [rank, cat] of cases) expect([rank, rankCategory(rank)]).toEqual([rank, cat]);
+  });
+
+  it('splits the summary by officers, senior sailors and junior sailors, and filters to one of them', () => {
+    const o = office();
+    const R = (id: string, rank: string) => updatePerson(o.oic, id, { expectedVersion: 1, rank });
+    R(o.people.off, 'LCDR (L)'); R(o.people.ss, 'CPO'); R(o.people.r1, 'REA II');
+    R(o.people.p1, 'LREM'); R(o.people.p2, 'REM'); R(o.people.r2, 'LEM'); R(o.people.f1, 'EM');
+    markAttendance(o.oic, { commandId: o.C, date: today, entries: [
+      { personId: o.people.off, status: 'present' }, { personId: o.people.ss, status: 'present' }, { personId: o.people.r1, status: 'leave' },
+      { personId: o.people.p1, status: 'present' }, { personId: o.people.p2, status: 'sick' },
+    ] });
+    const s = attendanceSummary(o.oic, { commandId: o.C, date: today });
+    expect(s.byCategory.officer).toMatchObject({ strength: 1, present: 1, notMarked: 0 });
+    expect(s.byCategory.senior).toMatchObject({ strength: 2, present: 1, leave: 1 });
+    expect(s.byCategory.junior).toMatchObject({ strength: 4, present: 1, sick: 1, notMarked: 2 });
+    const juniors = attendanceSummary(o.oic, { commandId: o.C, date: today, category: 'junior' });
+    expect(juniors.units.find((u) => u.id === o.units.pabx)!.total).toMatchObject({ strength: 2, present: 1, sick: 1 });
+    expect(juniors.office).toMatchObject({ strength: 4 });
+    // the PABX in-charge sees the split for PABX only
+    expect(attendanceSummary(o.ss, { commandId: o.C, date: today }).byCategory.senior).toMatchObject({ strength: 1, present: 1 });
   });
 });

@@ -17,7 +17,9 @@ interface SheetRow { personId: string; rank: string | null; name: string; servic
 interface Sheet { date: string; unit: Rec; canRecord: boolean; future: boolean; rows: SheetRow[] }
 type Counts = Record<Status, number> & { strength: number; marked: number; notMarked: number; atWork: number };
 interface SummaryUnit { id: string; code: string; name: string; level: string; depth: number; path: string; own: Counts; total: Counts }
-interface Summary { from: string; to: string; days: number; units: SummaryUnit[]; office: Counts | null }
+export const PERSON_CATEGORIES = ['officer', 'senior', 'junior'] as const;
+type Category = (typeof PERSON_CATEGORIES)[number];
+interface Summary { from: string; to: string; days: number; units: SummaryUnit[]; office: Counts | null; byCategory?: Record<Category, Counts> }
 
 /** At-work share of the marked man-days, as a whole percentage ("—" when nothing is marked). */
 export function atWorkPercent(c: Pick<Counts, 'atWork' | 'marked'>): string {
@@ -173,7 +175,8 @@ function SummaryView({ commandId }: { commandId: string }) {
   const [from, setFrom] = useState(todayIso());
   const [to, setTo] = useState(todayIso());
   const [withBelow, setWithBelow] = useState(true);
-  const s = useGet<Summary>(`${OFC}/attendance/summary`, { commandId, from, to: to < from ? from : to });
+  const [category, setCategory] = useState<Category | ''>('');
+  const s = useGet<Summary>(`${OFC}/attendance/summary`, { commandId, from, to: to < from ? from : to, ...(category ? { category } : {}) });
   const d = s.data;
   const cols: Array<keyof Counts> = ['strength', ...ATT_STATUSES, 'notMarked'];
   const head = (k: keyof Counts) => (k === 'strength' ? t('ofc.att.col_strength') : k === 'notMarked' ? t('ofc.att.not_marked') : t(`ofc.att.s.${k}`));
@@ -189,14 +192,29 @@ function SummaryView({ commandId }: { commandId: string }) {
         <label>{t('ofc.att.from')} <input type="date" value={from} max={todayIso()} onChange={(e) => e.target.value && setFrom(e.target.value)} /></label>
         <label>{t('ofc.att.to')} <input type="date" value={to} min={from} max={todayIso()} onChange={(e) => e.target.value && setTo(e.target.value)} /></label>
         <button onClick={() => { setFrom(todayIso()); setTo(todayIso()); }}>{t('ofc.att.today')}</button>
+        <label>{t('ofc.att.category')} <select value={category} onChange={(e) => setCategory(e.target.value as Category | '')}>
+          <option value="">{t('ofc.att.cat.all')}</option>
+          {PERSON_CATEGORIES.map((c) => <option key={c} value={c}>{t(`ofc.att.cat.${c}`)}</option>)}
+        </select></label>
         <label className="check"><input type="checkbox" checked={withBelow} onChange={(e) => setWithBelow(e.target.checked)} /> {t('ofc.att.with_below')}</label>
         <button className="primary" onClick={() => window.print()} disabled={!d}>{t('ofc.act.print_pdf')}</button>
       </div>
       <ErrorNotice error={s.error} />
       {d ? (
         <>
-          <h2>{t('ofc.att.summary_title')} · {d.from === d.to ? d.from : `${d.from} – ${d.to}`}</h2>
+          <h2>{t('ofc.att.summary_title')}{category ? ` · ${t(`ofc.att.cat.${category}`)}` : ''} · {d.from === d.to ? d.from : `${d.from} – ${d.to}`}</h2>
           <p className="hint">{d.days > 1 ? t('ofc.att.hint_mandays', { n: d.days }) : t('ofc.att.hint_day')} {withBelow ? t('ofc.att.hint_rollup') : t('ofc.att.hint_own')}</p>
+          {d.byCategory ? (
+            <div className="table-wrap">
+              <table className="att-summary">
+                <caption>{t('ofc.att.by_category')}</caption>
+                <thead><tr><th scope="col">{t('ofc.att.category')}</th>{cols.map((k) => <th key={k} scope="col" className="num">{head(k)}</th>)}<th scope="col" className="num">{t('ofc.att.col_at_work')}</th></tr></thead>
+                <tbody>
+                  {PERSON_CATEGORIES.map((c) => <tr key={c}><th scope="row">{t(`ofc.att.cat.${c}`)}</th>{line(d.byCategory![c])}</tr>)}
+                </tbody>
+              </table>
+            </div>
+          ) : null}
           <div className="table-wrap">
             <table className="att-summary">
               <thead><tr><th scope="col">{t('ofc.att.col_unit')}</th>{cols.map((k) => <th key={k} scope="col" className="num">{head(k)}</th>)}<th scope="col" className="num">{t('ofc.att.col_at_work')}</th></tr></thead>
