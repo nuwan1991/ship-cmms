@@ -10,7 +10,7 @@ export const ORG_ENTITIES: readonly EntityDef[] = [
   { type: 'org.ship', module: 'M01', table: 'org_ship', recordClass: 'hub_reference', requires: ['org.fleet'], distribution: 'fleet' },
   { type: 'org.ship_command_assignment', module: 'M01', table: 'org_ship_command_assignment', recordClass: 'hub_reference', requires: ['org.ship', 'org.command'], distribution: 'fleet' },
   { type: 'org.department', module: 'M01', table: 'org_department', recordClass: 'hub_reference', distribution: 'fleet' },
-  { type: 'org.workshop', module: 'M01', table: 'org_workshop', recordClass: 'hub_reference', requires: ['org.command', 'org.ship', 'org.department'], distribution: 'fleet' },
+  { type: 'org.workshop', module: 'M01', table: 'org_workshop', recordClass: 'hub_reference', requires: ['org.command', 'org.ship'], distribution: 'fleet' },
   { type: 'org.external_provider', module: 'M01', table: 'org_external_provider', recordClass: 'hub_reference', distribution: 'fleet' },
   { type: 'org.ship_section', module: 'M01', table: 'org_ship_section', recordClass: 'owner_mutable', requires: ['org.ship'], distribution: 'record' },
   { type: 'org.location', module: 'M01', table: 'org_location', recordClass: 'owner_mutable', requires: ['org.ship', 'org.workshop'], distribution: 'record' },

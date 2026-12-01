@@ -94,7 +94,6 @@ export const orgLabelsEn: Record<string, string> = {
   'org.field.kind': 'Kind',
   'org.field.commandId': 'Command',
   'org.field.shipId': 'Ship',
-  'org.field.departmentId': 'Department',
   'org.dept.kind.none': 'Not attached',
   'org.hint.section_ship': 'Each ship starts with Electrical, Engineering and General; add more here. A ship installation adds sections for its own ship, even offline, and can change the ones it added.',
   'org.field.hasReplica': 'Has its own installation (works offline)',
