@@ -81,6 +81,20 @@ describe('reference data rules', () => {
     expect(code(() => createEntity(a, 'workshop', { code: 'W6', name: 'x', kind: 'onboard', shipId: s.shipId, commandId: c1 }))).toBe('VALIDATION_FAILED');
     expect(code(() => createEntity(a, 'workshop', { code: 'W7', name: 'x', kind: 'onboard', shipId: '018f0000-0000-7000-8000-000000000000' }))).toBe('DEPENDENCY_MISSING');
   });
+
+  it('a command workshop sits under a department of its own command', () => {
+    const env = makeOrgEnv();
+    const s = seedBasics(env);
+    const a = env.hubActor();
+    const [c1, c2] = s.commandIds;
+    const cld = createEntity(a, 'department', { code: 'CLD', name: 'CLD', ownerKind: 'command', ownerId: c1 });
+    const other = createEntity(a, 'department', { code: 'CLD', name: 'CLD', ownerKind: 'command', ownerId: c2 });
+    const w = createEntity(a, 'workshop', { code: 'RW', name: 'Radar', kind: 'command', commandId: c1, departmentId: cld.id });
+    expect(w.departmentId).toBe(cld.id);
+    expect(code(() => createEntity(a, 'workshop', { code: 'RX', name: 'x', kind: 'command', commandId: c1, departmentId: other.id }))).toBe('VALIDATION_FAILED');
+    expect(code(() => createEntity(a, 'workshop', { code: 'RY', name: 'x', kind: 'specialist', departmentId: cld.id }))).toBe('VALIDATION_FAILED');
+    expect(code(() => tombstoneEntity(a, 'department', cld.id as string, { expectedVersion: 1, reason: 'x' }))).toBe('WORKFLOW_BLOCKED');
+  });
 });
 
 describe('ship ↔ command assignments', () => {

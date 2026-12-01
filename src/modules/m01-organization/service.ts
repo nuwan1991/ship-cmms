@@ -131,6 +131,9 @@ const DEFS: Record<OrgNoun, Def> = {
       if ((kind === null) !== (owner === null)) throw invalid('ownerKind and ownerId are given together or not at all');
       if (kind === 'command') requireLive(a.wctx.db, 'command', owner, 'Command');
     },
+    beforeTombstone: (a, cur) => {
+      if (exists(a.wctx.db, 'SELECT 1 FROM org_workshop WHERE department_id = ? AND deleted_at IS NULL', cur.id)) throw blocked('Department still has workshops');
+    },
   },
   ship_section: {
     noun: 'ship_section', type: 'org.ship_section', create: S.ShipSectionCreate, update: S.ShipSectionUpdate,
@@ -164,6 +167,13 @@ const DEFS: Record<OrgNoun, Def> = {
       }
       if (cmd) requireLive(db, 'command', cmd, 'Command');
       if (ship) requireLive(db, 'ship', ship, 'Ship');
+      const dep = next.department_id ?? null;
+      if (dep) {
+        if (kind !== 'command') throw invalid('Only command workshops sit under a department');
+        requireLive(db, 'department', dep, 'Department');
+        const d = db.prepare('SELECT owner_kind, owner_id FROM org_department WHERE id = ?').get(dep) as Row;
+        if (d.owner_kind !== 'command' || d.owner_id !== cmd) throw invalid('The department must belong to the workshop\'s command');
+      }
     },
   },
   external_provider: {

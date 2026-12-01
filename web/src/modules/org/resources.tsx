@@ -82,6 +82,7 @@ export const workshopConfig: ResourceConfig = {
   refs: {
     commands: { collection: 'commands', label: (r) => `${String(r.code)} – ${String(r.name)}`, filter: (r) => r.status === 'active' },
     ships: { collection: 'ships', label: (r) => `${String(r.code)} – ${String(r.name)}` },
+    departments: { collection: 'departments', label: (r) => `${String(r.code)} – ${String(r.name)}`, filter: (r) => r.ownerKind === 'command' && r.status === 'active' },
   },
   columns: [
     cCode, cName,
@@ -97,6 +98,7 @@ export const workshopConfig: ResourceConfig = {
     },
     { key: 'commandId', labelKey: 'org.field.commandId', type: 'select', required: true, options: refs.commands ?? [], showWhen: (v) => v.kind === 'command' },
     { key: 'shipId', labelKey: 'org.field.shipId', type: 'select', required: true, options: refs.ships ?? [], showWhen: (v) => v.kind === 'onboard' },
+    { key: 'departmentId', labelKey: 'org.field.departmentId', type: 'select', options: refs.departments ?? [], showWhen: (v) => v.kind === 'command' },
     { key: 'hasReplica', labelKey: 'org.field.hasReplica', type: 'checkbox' },
     status,
   ],

@@ -52,6 +52,8 @@ export const WorkshopCreate = z.strictObject({
   kind: z.enum(['onboard', 'command', 'specialist']),
   commandId: Uuid.nullable().optional(),
   shipId: Uuid.nullable().optional(),
+  /** The command department the workshop works under (e.g. CLD); a department of the workshop's own command. */
+  departmentId: Uuid.nullable().optional(),
   hasReplica: z.boolean().optional(),
   status: ActiveStatus.optional(),
 });
