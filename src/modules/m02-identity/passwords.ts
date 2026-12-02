@@ -20,8 +20,13 @@ export async function verifyPassword(password: string, stored: string): Promise<
   return got.length === expected.length && timingSafeEqual(got, expected);
 }
 
-export function assertPasswordPolicy(password: string, username?: string): void {
-  if (password.length < 10) throw new AppError('VALIDATION_FAILED', 'Password must be at least 10 characters');
+/**
+ * Standard: 10+ characters, not containing the username. Relaxed (CMMS_PASSWORD_POLICY=relaxed, test installations only):
+ * 4+ characters, e.g. "1234". Remove the setting to return to the standard policy; existing passwords keep working until changed.
+ */
+export function assertPasswordPolicy(password: string, username?: string, policy: 'standard' | 'relaxed' = 'standard'): void {
+  const min = policy === 'relaxed' ? 4 : 10;
+  if (password.length < min) throw new AppError('VALIDATION_FAILED', `Password must be at least ${min} characters`);
   if (password.length > 128) throw new AppError('VALIDATION_FAILED', 'Password must be at most 128 characters');
-  if (username && password.toLowerCase().includes(username.toLowerCase())) throw new AppError('VALIDATION_FAILED', 'Password must not contain the username');
+  if (policy === 'standard' && username && password.toLowerCase().includes(username.toLowerCase())) throw new AppError('VALIDATION_FAILED', 'Password must not contain the username');
 }

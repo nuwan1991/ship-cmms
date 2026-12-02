@@ -1,4 +1,4 @@
-/** Authentication only: it establishes *who* is calling. What they may do is decided by the Authorizer (authority.ts). */
+﻿/** Authentication only: it establishes *who* is calling. What they may do is decided by the Authorizer (authority.ts). */
 import { createHash, randomBytes } from 'node:crypto';
 import type { AppContext } from '../../platform/app-context.js';
 import type { Principal } from '../../platform/contracts.js';
@@ -39,7 +39,7 @@ function isProvisionedHere(ctx: AppContext, userId: string): boolean {
   return ctx.db.prepare('SELECT 1 FROM idn_user_installation WHERE user_id = ? AND installation_id = ? AND deleted_at IS NULL').get(userId, inst.installationId) !== undefined;
 }
 
-/** A local administrator reset applies until a newer hub credential supersedes it (SYNC_RULES §6). */
+/** A local administrator reset applies until a newer hub credential supersedes it (SYNC_RULES Â§6). */
 function effectiveHash(ctx: AppContext, cred: { user_id: string; password_hash: string; updated_at: string }): string {
   const o = ctx.db.prepare('SELECT password_hash, set_at FROM idn_local_password WHERE user_id = ?').get(cred.user_id) as { password_hash: string; set_at: string } | undefined;
   return o && o.set_at > cred.updated_at ? o.password_hash : cred.password_hash;
@@ -120,7 +120,7 @@ export async function setCredential(a: Actor, ctx: AppContext, userId: string, i
   const cur = liveCredential(ctx, userId);
   authorize(a, perm('credential', cur ? 'update' : 'create'));
   if (!ctx.db.prepare('SELECT 1 FROM idn_user WHERE id = ? AND deleted_at IS NULL').get(userId)) throw new AppError('DEPENDENCY_MISSING', `user ${userId} does not exist on this installation`);
-  assertPasswordPolicy(body.password, body.username);
+  assertPasswordPolicy(body.password, body.username, ctx.config.passwordPolicy);
   const taken = ctx.db.prepare('SELECT user_id FROM idn_credential WHERE username = ? AND deleted_at IS NULL AND user_id <> ?').get(body.username, userId);
   if (taken) throw new AppError('DUPLICATE', 'That username is already in use', { fields: ['username'] });
   const hash = await hashPassword(body.password);
@@ -143,7 +143,7 @@ export async function changeOwnPassword(a: Actor, ctx: AppContext, input: unknow
     writeAudit(a.wctx, { action: 'password.change.failed', entityType: 'idn.credential', entityId: cred.id, outcome: 'denied' });
     throw new AppError('FORBIDDEN', 'Current password is incorrect');
   }
-  assertPasswordPolicy(newPassword, cred.username);
+  assertPasswordPolicy(newPassword, cred.username, ctx.config.passwordPolicy);
   const hash = await hashPassword(newPassword);
   if (a.wctx.installation.kind === 'hub') {
     updateRecord(a.wctx, 'idn.credential', cred.id, cred.version, { password_hash: hash, credential_version: cred.credential_version + 1 });
@@ -154,13 +154,13 @@ export async function changeOwnPassword(a: Actor, ctx: AppContext, input: unknow
   return { scope: 'installation' };
 }
 
-/** Local administrator reset (SYNC_RULES §6): this installation only, audited, superseded by the next hub credential version. */
+/** Local administrator reset (SYNC_RULES Â§6): this installation only, audited, superseded by the next hub credential version. */
 export async function resetLocalPassword(a: Actor, ctx: AppContext, userId: string, input: unknown): Promise<void> {
   const { password } = S.parse(S.ResetLocal, input);
   authorize(a, 'idn.credential.reset_local');
   const cred = liveCredential(ctx, userId) as { id: string; username: string } | undefined;
   if (!cred) throw new AppError('NOT_FOUND', 'No credential exists for this user');
-  assertPasswordPolicy(password, cred.username);
+  assertPasswordPolicy(password, cred.username, ctx.config.passwordPolicy);
   const hash = await hashPassword(password);
   ctx.db.transaction(() => {
     ctx.db.prepare('INSERT INTO idn_local_password (user_id, password_hash, set_by, set_at) VALUES (?, ?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET password_hash = excluded.password_hash, set_by = excluded.set_by, set_at = excluded.set_at').run(userId, hash, a.principal.userId, nowUtc());

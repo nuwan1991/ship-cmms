@@ -15,5 +15,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     port: Number(env.CMMS_PORT ?? 8080),
     displayTimeZone: env.CMMS_DISPLAY_TZ ?? DEFAULT_DISPLAY_TZ,
     devAuth: env.CMMS_DEV_AUTH === '1',
+    passwordPolicy: env.CMMS_PASSWORD_POLICY === 'relaxed' ? 'relaxed' : 'standard',
   };
 }

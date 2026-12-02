@@ -1,4 +1,4 @@
-/**
+﻿/**
  * First-administrator bootstrap, run at the hub from the command line (there is no one to sign in until it runs).
  * Goes through the normal write path, so ownership, audit and change log apply. Not an HTTP route.
  */
@@ -17,7 +17,7 @@ export async function createFirstAdmin(ctx: AppContext, input: { username: strin
   const inst = ctx.identity;
   if (!inst || inst.kind !== 'hub') throw new AppError('NOT_OWNER', 'Administrators are created at the hub');
   const username = Username.parse(input.username);
-  assertPasswordPolicy(input.password, username);
+  assertPasswordPolicy(input.password, username, ctx.config.passwordPolicy);
   if (ctx.db.prepare("SELECT 1 FROM idn_user WHERE deleted_at IS NULL LIMIT 1").get()) throw new AppError('DUPLICATE', 'Users already exist; create further administrators through the API');
   const hash = await hashPassword(input.password);
   const a = makeActor(ctx, { userId: 'system', installationId: inst.installationId, displayName: 'System bootstrap' });

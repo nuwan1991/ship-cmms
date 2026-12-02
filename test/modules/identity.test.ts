@@ -45,6 +45,11 @@ describe('registration and passwords', () => {
     expect(await verifyPassword('x', 'garbage')).toBe(false);
     expect(() => assertPasswordPolicy('short')).toThrow(AppError);
     expect(() => assertPasswordPolicy('contains-bosun-inside', 'bosun')).toThrow(AppError);
+    // Relaxed (test installations): 4+ characters, username allowed.
+    expect(() => assertPasswordPolicy('1234', 'bosun', 'relaxed')).not.toThrow();
+    expect(() => assertPasswordPolicy('bosun1', 'bosun', 'relaxed')).not.toThrow();
+    expect(() => assertPasswordPolicy('123', undefined, 'relaxed')).toThrow(AppError);
+    expect(() => assertPasswordPolicy('1234')).toThrow(AppError);
   });
 
   it('merges permission codes announced on the bus (D25)', async () => {

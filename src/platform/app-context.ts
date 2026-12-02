@@ -12,6 +12,8 @@ export interface Config {
   port: number;
   displayTimeZone: string;
   devAuth: boolean;
+  /** 'relaxed' (CMMS_PASSWORD_POLICY=relaxed, for test installations only): passwords of 4+ characters, may contain the username. */
+  passwordPolicy?: 'standard' | 'relaxed';
 }
 
 /** Handed to every module's register() at startup (composition root: src/main.ts). */
