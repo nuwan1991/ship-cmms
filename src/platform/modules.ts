@@ -40,7 +40,7 @@ export const MODULES: readonly ModuleManifest[] = [
   { id: 'M10', dir: 'm10-sync', tablePrefix: 'syn', apiPrefix: '/api/v1/sync', dependsOn: [] },
   { id: 'M11', dir: 'm11-excel', tablePrefix: 'xls', apiPrefix: '/api/v1/excel', dependsOn: [] },
   { id: 'M12', dir: 'm12-monitoring', tablePrefix: 'mon', apiPrefix: '/api/v1/monitoring', dependsOn: ['M01', 'M03'] },
-  { id: 'M13', dir: 'm13-reports', tablePrefix: 'rpt', apiPrefix: '/api/v1/reports', dependsOn: [] },
+  { id: 'M13', dir: 'm13-reports', tablePrefix: 'rpt', apiPrefix: '/api/v1/reports', dependsOn: ['M11'] },
   { id: 'M14', dir: 'm14-operations', tablePrefix: 'ops', apiPrefix: '/api/v1/ops', dependsOn: [] },
   { id: 'M15', dir: 'm15-office', tablePrefix: 'ofc', apiPrefix: '/api/v1/office', dependsOn: ['M01', 'M03', 'M05', 'M11'] },
   { id: 'M16', dir: 'm16-docking', tablePrefix: 'dck', apiPrefix: '/api/v1/docking', dependsOn: ['M01', 'M03', 'M05'] },

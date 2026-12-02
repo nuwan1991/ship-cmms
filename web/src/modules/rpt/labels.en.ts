@@ -24,6 +24,7 @@ export const rptLabelsEn: Record<string, string> = {
   'rpt.eq.direct': 'filed under this category, no type given',
   'rpt.eq.help': 'Click a category to see the types under it. Click a status box above to list only that equipment. "In service" % leaves out condemned equipment.',
   'rpt.eq.equipment': 'Equipment ({n})', 'rpt.eq.equipment_only': 'Equipment: {status} ({n})', 'rpt.eq.no_site': 'Not fitted',
+  'rpt.eq.excel': 'Download Excel', 'rpt.eq.pdf': 'Print / Save as PDF', 'rpt.eq.printed': 'Printed {when}',
   'rpt.eq.col.tag': 'Tag', 'rpt.eq.col.name': 'Equipment', 'rpt.eq.col.type': 'Type', 'rpt.eq.col.site': 'Ship / station',
   'rpt.nav.fleet': 'Fleet status', 'rpt.title.fleet': 'Fleet operational status',
   'rpt.report.ship_status_history': 'Operational status history', 'rpt.report.availability': 'Operational availability summary',

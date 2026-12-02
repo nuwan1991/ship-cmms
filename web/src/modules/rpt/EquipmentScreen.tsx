@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
-import { api, qs, type Freshness } from '../../platform/api';
+﻿import { useEffect, useState } from 'react';
+import { api, apiDownload, qs, saveBlob, type Freshness } from '../../platform/api';
+import { can } from '../../platform/permissions';
 import { t } from '../../platform/i18n';
 import { useSystem } from '../../platform/system';
 import { toLocalDisplay } from '../../platform/time';
@@ -46,14 +47,29 @@ export function EquipmentScreen() {
     return () => { live = false; };
   }, [classificationId, commandId, shipId]);
   const open = (id: string) => { setClassificationId(id); setOnly(''); };
+  const [busy, setBusy] = useState(false);
+  const excel = async () => {
+    setBusy(true);
+    try {
+      const f = await apiDownload(`${RPT}/equipment-summary/xlsx${qs({ classificationId: classificationId || undefined, commandId: commandId || undefined, shipId: shipId || undefined, status: only || undefined })}`);
+      saveBlob(f.blob, f.fileName); setError(null);
+    } catch (e) { setError(e as Error); } finally { setBusy(false); }
+  };
+  const commandName = commands.items.find((c) => c.id === commandId)?.name;
+  const shipName = ships.items.find((s) => s.id === shipId)?.name;
 
   const tot = d?.totals;
   const assets = (d?.assets ?? []).filter((a) => !only || a.status === only);
   const working = tot ? tot.total - tot.condemned : 0;
 
   return (
-    <section>
-      <div className="page-head">
+    <section className="report print-area equipment-print">
+      <div className="print-only">
+        <h1>{t('rpt.title.equipment')}</h1>
+        <p>{[d?.path.map((p) => p.name).join(' › ') || t('rpt.eq.all_categories'), commandName ? String(commandName) : t('rpt.filter.all_commands'), shipName ? String(shipName) : t('rpt.eq.all_sites'), only ? t('rpt.eq.equipment_only', { status: t(`rpt.eq.status.${only}`), n: String(assets.length) }) : null].filter(Boolean).join(' · ')}</p>
+        <p className="muted">{d ? t('rpt.eq.printed', { when: toLocalDisplay(d.generatedAt, tz) }) : null}</p>
+      </div>
+      <div className="page-head no-print">
         <h1>{t('rpt.title.equipment')}</h1>
         <div className="tools">
           <label className="inline">{t('rpt.filter.command')}
@@ -68,17 +84,19 @@ export function EquipmentScreen() {
               {ships.items.map((s) => <option key={s.id} value={s.id}>{String(s.name)}</option>)}
             </select>
           </label>
+          {can('rpt.report.export') ? <button onClick={() => void excel()} disabled={!d || busy}>{t('rpt.eq.excel')}</button> : null}
+          <button className="primary" onClick={() => window.print()} disabled={!d}>{t('rpt.eq.pdf')}</button>
         </div>
       </div>
       <ErrorNotice error={error} />
       {d && tot ? (
         <>
-          {d.freshness.asOf ? <div className={`banner ${d.freshness.stale ? 'warn' : 'info'}`} role="status">{t(d.freshness.stale ? 'rpt.stale_data' : 'rpt.asof', { when: toLocalDisplay(d.freshness.asOf, tz) })}</div> : <div className="banner warn" role="status">{t('rpt.never')}</div>}
+          {d.freshness.asOf ? <div className={`banner no-print ${d.freshness.stale ? 'warn' : 'info'}`} role="status">{t(d.freshness.stale ? 'rpt.stale_data' : 'rpt.asof', { when: toLocalDisplay(d.freshness.asOf, tz) })}</div> : <div className="banner warn no-print" role="status">{t('rpt.never')}</div>}
 
-          <nav aria-label={t('rpt.eq.path')} className="hint">
+          <nav aria-label={t('rpt.eq.path')} className="hint no-print">
             {d.path.length ? <button type="button" className="link" onClick={() => open('')}>{t('rpt.eq.all_categories')}</button> : <strong>{t('rpt.eq.all_categories')}</strong>}
             {d.path.map((p, i) => (
-              <span key={p.classificationId}> › {i === d.path.length - 1 ? <strong>{p.name}</strong> : <button type="button" className="link" onClick={() => open(p.classificationId)}>{p.name}</button>}</span>
+              <span key={p.classificationId}> â€º {i === d.path.length - 1 ? <strong>{p.name}</strong> : <button type="button" className="link" onClick={() => open(p.classificationId)}>{p.name}</button>}</span>
             ))}
           </nav>
 
@@ -107,7 +125,7 @@ export function EquipmentScreen() {
                 {d.rows.map((r) => (
                   <tr key={`${r.classificationId}-${r.direct}`}>
                     <td>
-                      {r.hasChildren && !r.direct ? <button type="button" className="link" onClick={() => open(r.classificationId)}><strong>{r.name}</strong> ›</button>
+                      {r.hasChildren && !r.direct ? <button type="button" className="link" onClick={() => open(r.classificationId)}><strong>{r.name}</strong> â€º</button>
                         : !r.direct && r.classificationId ? <button type="button" className="link" onClick={() => open(r.classificationId)}>{r.name}</button>
                         : <span>{r.name}{r.direct && d.category ? <div className="muted">{t('rpt.eq.direct')}</div> : null}</span>}
                     </td>
@@ -128,7 +146,7 @@ export function EquipmentScreen() {
                 {d.rows.length === 0 ? <tr><td colSpan={STATUSES.length + 5} className="empty">{t('rpt.empty')}</td></tr> : null}
               </tbody>
             </table></div>
-            <p className="hint">{t('rpt.eq.help')}</p>
+            <p className="hint no-print">{t('rpt.eq.help')}</p>
           </div>
 
           <div className="panel" style={{ marginTop: 16 }}>

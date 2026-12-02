@@ -9,7 +9,8 @@ import { acknowledge, listNotifications, refreshNotifications } from './notifica
 import { perm } from './permissions.js';
 import { dashboard, FilterSchema, REPORTS, runReport, toCsv, reportByCode } from './reports.js';
 import { fleetStatus } from './fleet.js';
-import { equipmentSummary } from './equipment.js';
+import { EQUIPMENT_STATUSES, equipmentSheets, equipmentSummary } from './equipment.js';
+import { writeXlsx, XLSX_TYPE } from '../m11-excel/index.js';
 
 export const RPT_API_PREFIX = '/api/v1/reports';
 
@@ -52,10 +53,18 @@ export function mountReportRoutes(ctx: AppContext, app: FastifyInstance): void {
     const q = parse(z.strictObject({ commandId: z.uuid().optional(), days: z.coerce.number().int().min(7).max(730).optional() }), req.query);
     return fleetStatus(ctx, q);
   });
+  const EquipmentQuery = z.strictObject({ classificationId: z.uuid().optional(), commandId: z.uuid().optional(), shipId: z.uuid().optional(), status: z.enum(EQUIPMENT_STATUSES).optional() });
   app.get(`${base}/equipment-summary`, async (req) => {
     authorize(actorFromRequest(ctx, req), perm('dashboard', 'view'));
-    const q = parse(z.strictObject({ classificationId: z.uuid().optional(), commandId: z.uuid().optional(), shipId: z.uuid().optional() }), req.query);
-    return equipmentSummary(ctx, q);
+    return equipmentSummary(ctx, parse(EquipmentQuery, req.query));
+  });
+  app.get(`${base}/equipment-summary/xlsx`, async (req, reply) => {
+    const a = actorFromRequest(ctx, req);
+    authorize(a, perm('report', 'export'));
+    const s = equipmentSummary(ctx, parse(EquipmentQuery, req.query));
+    const bytes = writeXlsx(equipmentSheets(s, a.principal.displayName ?? a.principal.userId));
+    return reply.header('content-type', XLSX_TYPE).header('content-disposition', `attachment; filename="equipment-summary-${String(s.generatedAt).slice(0, 10)}.xlsx"`)
+      .header('cache-control', 'no-store').send(Buffer.from(bytes));
   });
 
   app.get(`${base}/notifications`, async (req) => {

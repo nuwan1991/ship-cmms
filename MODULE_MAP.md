@@ -16,7 +16,7 @@ Source of truth for the mechanical parts is `src/platform/modules.ts`; `test/bou
 | M10 | Provisioning, selective sync, conflict handling | m10-sync | `syn_` | /api/v1/sync | — (registry) | R1 |
 | M11 | Excel import/export | m11-excel | `xls_` | /api/v1/excel | — (ports) | R1 limited |
 | M12 | Monitoring, alarms, operating readings | m12-monitoring | `mon_` | /api/v1/monitoring | M01, M03 | R2 (PLC R3) |
-| M13 | Reports, readiness, notifications | m13-reports | `rpt_` | /api/v1/reports | — (views) | R1 limited |
+| M13 | Reports, readiness, notifications | m13-reports | `rpt_` | /api/v1/reports | M11 (Excel writer); other modules through views | R1 limited |
 | M14 | Integration, deployment, backup, recovery | m14-operations | `ops_` | /api/v1/ops | — | R1 |
 | M15 | Office management: SLE (E&T) II – North (OFFICE_R1_SPEC.md) | m15-office | `ofc_` | /api/v1/office | M01, M03, M05, M11 | R1 (office) |
 | M16 | Docking: docks, ship docking periods, docking work list, underwater survey | m16-docking | `dck_` | /api/v1/docking | M01, M03, M05 | R1 (docking) |
@@ -47,7 +47,7 @@ Platform (M00) owns `src/platform/**`, prefix `sys_`, API `/api/v1/system`.
 | M10 | `syncOnce`, `syncStatus`, `freshness`, `provisionPeer`, `joinHub`, `exportBundle`, `importBundle`, `retryQuarantined`, event `sys.sync.applied`, `synPermission` | views `syn_v_*` for M13 and M14 | entity registry, schema versions, change log (`sys_change_log`) |
 | M11 | `writeXlsx`, `XLSX_TYPE`, types `SheetOut`, `CellValue` (D74) | — | `ImportExportPort` registry (`ctx.importExport`), filled by M01 (`locations`), M03 (`assets`, `classifications`, `classification-map`) and M07 (`parts`) in their `register()` |
 | M12 | latest-state lookup | event publisher | M03 |
-| M13 | `runReport`, `dashboard`, `fleetStatus`, `windowOf`, `refreshNotifications`, `localFreshness`, `REPORTS` | — | `<prefix>_v_*` views of M01, M02, M03, M05, M06, M07, M10 |
+| M13 | `runReport`, `dashboard`, `fleetStatus`, `windowOf`, `equipmentSummary`, `refreshNotifications`, `localFreshness`, `REPORTS` | `writeXlsx` (M11) | `<prefix>_v_*` views of M01, M02, M03, M05, M06, M07, M10 |
 | M14 | `createBackup`, `verifyBackupFile`, `restoreBackup`, `upgradeWithBackup`, `runIntegrity`, `opsStatus`, `startBackupScheduler` | — | database file, entity registry, `org_v_assignment_overlap`, `org_v_deployment_overlap`, `ast_v_position_conflicts`, `stk_v_balance`, `syn_v_health` |
 | M15 | `OFC_PERMISSIONS`, `OFFICE_ROLES`, `ofcPermission`, `OFC_ENTITIES`, `OFFICE_SEQUENCES`, `ensureOfficeSequences`, `grantOfficeRanges`, `getUnit`, `unitTree`, `unitAndDescendants`, `linksOf`, `attachmentsOf`, `timelineOf` | entity registrations (`ofc.*`) | M01 `resolveParty`, Authorizer |
 | M16 | `DCK_PERMISSIONS`, `dckPermission`, `DCK_ENTITIES`, `currentDocking(db, shipId)`, `dockingDueForShip(db, shipId)`, `DCK_API_PREFIX` | entity registrations (`dck.*`); views `dck_v_docking`, `dck_v_ship_due`, `dck_v_dock_conflict`, `dck_v_requirement` for M13 | M01 `resolveParty`, `getShip` and `org_v_ship_status_current`, M03 `getAsset`, M05 `createWorkOrder`, Authorizer |

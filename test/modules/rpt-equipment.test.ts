@@ -1,6 +1,7 @@
 ﻿import { describe, expect, it } from 'vitest';
 import { createAsset, createEntity as createAst } from '../../src/modules/m03-assets/service.js';
 import { reportDefect } from '../../src/modules/m05-work/service.js';
+import { readXlsx } from '../../src/modules/m11-excel/xlsx.js';
 import { equipmentSummary } from '../../src/modules/m13-reports/index.js';
 import { makeRptEnv } from './rpt-helpers.js';
 
@@ -66,5 +67,19 @@ describe('M13 equipment summary by category', () => {
     expect(http.statusCode).toBe(200);
     expect(http.json().totals.total).toBe(5);
     expect((await get(`/api/v1/reports/equipment-summary?classificationId=${env.shipId}`)).statusCode).toBe(404);
+
+    // Excel download with the same filters: a summary sheet and the equipment list (here only equipment in store).
+    const x = await get(`/api/v1/reports/equipment-summary/xlsx?classificationId=${radar}&status=in_store`);
+    expect(x.statusCode).toBe(200);
+    expect(x.headers['content-type']).toContain('spreadsheetml');
+    const [summary, list] = readXlsx(new Uint8Array(x.rawPayload));
+    expect(summary!.name).toBe('Summary');
+    expect(String(summary!.rows[1]![0])).toContain('Command and surveillance > Surface search radar');
+    expect(String(summary!.rows[1]![0])).toContain('In store only');
+    const head = summary!.rows.findIndex((r) => r[0] === 'Category / type');
+    expect(summary!.rows[head + 1]!.slice(0, 3)).toEqual(['Furuno FAR 2127 radar', 'SWBS-451-FAR2127', 3]);
+    expect(summary!.rows.at(-1)![0]).toBe('Total');
+    const lhead = list!.rows.findIndex((r) => r[0] === 'Tag');
+    expect(list!.rows.slice(lhead + 1).map((r) => r[1])).toEqual(['FAR 2127 - spare']);
   });
 });
