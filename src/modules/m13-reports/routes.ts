@@ -9,6 +9,7 @@ import { acknowledge, listNotifications, refreshNotifications } from './notifica
 import { perm } from './permissions.js';
 import { dashboard, FilterSchema, REPORTS, runReport, toCsv, reportByCode } from './reports.js';
 import { fleetStatus } from './fleet.js';
+import { equipmentSummary } from './equipment.js';
 
 export const RPT_API_PREFIX = '/api/v1/reports';
 
@@ -50,6 +51,11 @@ export function mountReportRoutes(ctx: AppContext, app: FastifyInstance): void {
     authorize(actorFromRequest(ctx, req), perm('dashboard', 'view'));
     const q = parse(z.strictObject({ commandId: z.uuid().optional(), days: z.coerce.number().int().min(7).max(730).optional() }), req.query);
     return fleetStatus(ctx, q);
+  });
+  app.get(`${base}/equipment-summary`, async (req) => {
+    authorize(actorFromRequest(ctx, req), perm('dashboard', 'view'));
+    const q = parse(z.strictObject({ classificationId: z.uuid().optional(), commandId: z.uuid().optional(), shipId: z.uuid().optional() }), req.query);
+    return equipmentSummary(ctx, q);
   });
 
   app.get(`${base}/notifications`, async (req) => {

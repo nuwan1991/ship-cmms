@@ -79,7 +79,7 @@ Published read model: **`idn_v_approval_status`** (per approval: `pending_confir
 
 Standard catalogue: `src/modules/m03-assets/catalogue/electrical.ts` (SWBS-based electrical classes, loaded at the hub with `npm run classifications -- load-standard`). Legacy merge: CLASSIFICATION_MERGE.md.
 
-Views: **`ast_v_asset_overview`** (asset + current state + position + classification, for lists and M13) and **`ast_v_position_conflicts`** (positions holding more than one asset after replication; flagged, never rejected, D20). Corrections are `void` movements. Equipment tags come from locally consumed ranges and raise RANGE_EXHAUSTED when used up.
+Views: **`ast_v_asset_overview`** (asset + current state + position + classification, for lists and M13), **`ast_v_classification`** (the equipment/component classification tree; M13's equipment summary by category rolls equipment up it, migration 0003) and **`ast_v_position_conflicts`** (positions holding more than one asset after replication; flagged, never rejected, D20). Corrections are `void` movements. Equipment tags come from locally consumed ranges and raise RANGE_EXHAUSTED when used up.
 
 ## M04 `qr_`
 
