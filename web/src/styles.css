@@ -168,6 +168,7 @@ details pre { overflow: auto; max-height: 240px; background: var(--muted-bg, #ee
 .swatch.st-operational, .seg.st-operational { background: var(--st-op); }
 .swatch.st-semi_operational, .seg.st-semi_operational { background: var(--st-semi); }
 .swatch.st-non_operational, .seg.st-non_operational { background: var(--st-non); }
+.swatch.st-none, .seg.st-none { background: var(--st-none); }
 .swatch.sea { background: var(--sea); border: 1px solid var(--sea-line); }
 .fleet-kpis .tile .l { display: flex; align-items: center; gap: 6px; }
 .fleet-kpis .tile.sea { background: var(--sea-bg); border-color: var(--sea-line); }
