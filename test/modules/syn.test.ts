@@ -3,7 +3,7 @@ import { payloadHash } from '../../src/platform/canonical.js';
 import { exportBundle, handlePull, importBundle, retryQuarantined, resolveConflict, setSubscription, syncOnce, decommissionPeer, freshness } from '../../src/modules/m10-sync/engine.js';
 import { applyChange } from '../../src/modules/m10-sync/apply.js';
 import { signEnvelope } from '../../src/modules/m10-sync/envelope.js';
-import { createRecord } from '../../src/platform/records.js';
+import { createRecord, handOverRecord } from '../../src/platform/records.js';
 import { defineSequence, grantRange, nextNumber } from '../../src/platform/ranges.js';
 import { schemaVersions } from '../../src/platform/db/migrate.js';
 import { addLocation, addShip, directTransport, makeFleet, renameLocation } from './syn-helpers.js';
@@ -74,6 +74,35 @@ describe('M10 provisioning and sync', () => {
     await syncOnce(c.ship.ctx, directTransport(f.hub));
     expect(c.ship.rows('SELECT name, version FROM org_location')[0]).toMatchObject({ name: 'Main store', version: 2 });
     expect(codeOf(() => renameLocation(c.ship, loc.id as string, 'Hijack'))).toBe('NOT_OWNER');
+  });
+
+  it('hands a record entered at the hub over to the installation that keeps it (D79)', async () => {
+    const f = makeFleet();
+    const a = addShip(f.hub, 'SHIPA', f.shipAId);
+    const c = addShip(f.hub, 'SHIPC', f.shipAId);
+    const loc = addLocation(f.hub, f.shipAId, 'STORE');
+    for (const s of [a, c]) await syncOnce(s.ship.ctx, directTransport(f.hub));
+    expect(codeOf(() => renameLocation(a.ship, loc.id as string, 'Before'))).toBe('NOT_OWNER');
+
+    const shipA = a.ship.ctx.identity!.installationId;
+    expect(codeOf(() => handOverRecord(a.ship.wctx(), 'org.location', loc.id as string, shipA, 'not mine to give'))).toBe('NOT_OWNER');
+    handOverRecord(f.hub.wctx(), 'org.location', loc.id as string, shipA, 'Kept at ship A');
+    expect(codeOf(() => renameLocation(f.hub, loc.id as string, 'Hub after'))).toBe('NOT_OWNER');
+    const r = await syncOnce(a.ship.ctx, directTransport(f.hub));
+    expect(r.rejected).toBe(0);
+    expect(a.ship.rows('SELECT owner_installation_id o, version v FROM org_location')[0]).toEqual({ o: shipA, v: 2 });
+
+    // the new owner changes it; the hub and the other follower take the change
+    renameLocation(a.ship, loc.id as string, 'Main store');
+    await syncOnce(a.ship.ctx, directTransport(f.hub));
+    await syncOnce(c.ship.ctx, directTransport(f.hub));
+    for (const s of [f.hub, c.ship]) expect(s.rows('SELECT name, owner_installation_id o FROM org_location')[0]).toEqual({ name: 'Main store', o: shipA });
+
+    // an installation that does not own a record cannot give it away by sending a change either
+    const row: Record<string, unknown> = { ...f.hub.rows('SELECT * FROM org_location')[0]!, owner_installation_id: c.ship.ctx.identity!.installationId, version: 4 };
+    const sv = schemaVersions(f.hub.ctx.db).M01!;
+    const grab = applyChange(f.hub.ctx, { changeId: crypto.randomUUID(), originInstallationId: c.ship.ctx.identity!.installationId, entityType: 'org.location', entityId: row.id as string, op: 'upsert', version: 4, ownerInstallationId: c.ship.ctx.identity!.installationId, homeScopeId: f.shipAId, occurredAt: new Date().toISOString(), schemaVersion: sv, payload: row, payloadHash: payloadHash(row) }, { installationId: c.ship.ctx.identity!.installationId, isHub: false });
+    expect(grab).toMatchObject({ status: 'rejected', code: 'NOT_OWNER' });
   });
 
   it('refuses a replica writing hub reference data, even by sending it', async () => {

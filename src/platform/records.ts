@@ -219,6 +219,30 @@ export function tombstoneRecord(ctx: WriteContext, entityType: string, id: strin
   })();
 }
 
+/**
+ * Hand an owner-mutable record to another installation (D79). Only the current owner may do it; the new version carries the
+ * new owner, so from then on only that installation can change the record. The change is logged with this installation as
+ * origin, which sync accepts as a hand-over because the origin was the owner of the version before it.
+ */
+export function handOverRecord(ctx: WriteContext, entityType: string, id: string, toInstallationId: string, reason: string): Row {
+  if (!reason.trim()) throw new AppError('VALIDATION_FAILED', 'A reason is required to hand a record over');
+  const def = ctx.registry.get(entityType);
+  if (def.recordClass !== 'owner_mutable') throw new AppError('VALIDATION_FAILED', `${def.type} records are not handed over (${def.recordClass})`);
+  return ctx.db.transaction(() => {
+    const cur = getRow(ctx.db, def, id);
+    if (!cur) throw new AppError('NOT_FOUND', `${def.type} ${id} not found`);
+    assertWritable(ctx, def, cur.owner_installation_id as string);
+    if (cur.owner_installation_id === toInstallationId) return cur;
+    const now = nowUtc();
+    const next: Row = { ...cur, owner_installation_id: toInstallationId, version: (cur.version as number) + 1, updated_at: now, updated_by: ctx.actor.userId };
+    ctx.db.prepare(`UPDATE ${def.table} SET owner_installation_id = ?, version = ?, updated_at = ?, updated_by = ? WHERE id = ?`)
+      .run(toInstallationId, next.version, now, ctx.actor.userId, id);
+    writeAudit({ ...ctx, reason }, { action: 'handover', entityType: def.type, entityId: id, entityVersion: next.version as number, changes: { owner_installation_id: [cur.owner_installation_id, toInstallationId] } });
+    logChange(ctx, def, next, cur.deleted_at ? 'tombstone' : 'upsert', now);
+    return next;
+  })();
+}
+
 /** Append-only events (stock transactions, readings, approvals, custody moves). Corrections are new events. */
 export function appendEvent(ctx: WriteContext, entityType: string, values: Row): Row {
   const def = ctx.registry.get(entityType);

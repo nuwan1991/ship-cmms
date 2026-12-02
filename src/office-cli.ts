@@ -2,19 +2,40 @@
  * Office (M15) setup. Lives at the composition level because it writes M02 roles from M15's role data (D71).
  *   npm run office -- setup [--numbers 5000]    define office numbering, give this installation numbers, create/refresh the 5 office roles
  *   npm run office -- roles                     list the office roles and their permissions
+ *   npm run office -- hand-over --office NNC --to NNC   give one office's records owned here to the installation running it (D79)
  * Safe to repeat: existing roles keep their extra permissions; missing ones are added.
  */
 import { parseArgs } from 'node:util';
 import { boot } from './boot.js';
-import { OFFICE_ROLES, OFFICE_SEQUENCES, ensureOfficeSequences } from './modules/m15-office/index.js';
+import { OFC_ENTITIES, OFFICE_ROLES, OFFICE_SEQUENCES, ensureOfficeSequences } from './modules/m15-office/index.js';
 import { loadConfig } from './platform/config.js';
 import { uuidv7 } from './platform/ids.js';
 import { grantRange, rangeRemaining } from './platform/ranges.js';
-import { createRecord, tombstoneRecord, type WriteContext } from './platform/records.js';
+import { createRecord, handOverRecord, tombstoneRecord, type WriteContext } from './platform/records.js';
 
-const { values, positionals } = parseArgs({ allowPositionals: true, options: { numbers: { type: 'string' } } });
+const { values, positionals } = parseArgs({ allowPositionals: true, options: { numbers: { type: 'string' }, office: { type: 'string' }, to: { type: 'string' }, reason: { type: 'string' } } });
 const cmd = positionals[0];
 const { ctx } = boot(loadConfig());
+
+/**
+ * Hand the office records of one command (its units, personnel, attendance, letters ...) that this installation owns to the
+ * installation that runs that office, so they are kept there (D79). Use when records were entered at the hub for an office.
+ */
+function handOver(w: WriteContext, commandCode: string, toCode: string, reason: string): void {
+  const cmdRow = w.db.prepare('SELECT id FROM org_command WHERE code = ? AND deleted_at IS NULL').get(commandCode) as { id: string } | undefined;
+  if (!cmdRow) throw new Error(`No command ${commandCode}`);
+  const to = w.db.prepare('SELECT id, code FROM sys_installation WHERE code = ?').get(toCode.toUpperCase()) as { id: string; code: string } | undefined;
+  if (!to) throw new Error(`No installation ${toCode}`);
+  if (to.id === w.installation.installationId) throw new Error('That is this installation');
+  let total = 0;
+  for (const d of OFC_ENTITIES.filter((e) => e.recordClass === 'owner_mutable')) {
+    const ids = w.db.prepare(`SELECT id FROM ${d.table} WHERE home_scope_id = ? AND owner_installation_id = ?`).all(cmdRow.id, w.installation.installationId) as Array<{ id: string }>;
+    for (const r of ids) handOverRecord(w, d.type, r.id, to.id, reason);
+    if (ids.length) console.log(`  ${d.type}: ${ids.length}`);
+    total += ids.length;
+  }
+  console.log(total ? `Handed ${total} office records of ${commandCode} to ${to.code}. They reach it on its next synchronization; from then on they are changed there.` : `Nothing of ${commandCode} is owned here.`);
+}
 
 function setup(w: WriteContext, numbers: number): void {
   const made = ensureOfficeSequences(w);
@@ -50,6 +71,9 @@ try {
     const n = Number(values.numbers ?? 5000);
     if (!Number.isInteger(n) || n < 1) throw new Error('--numbers must be a positive whole number');
     setup(w, n);
+  } else if (cmd === 'hand-over') {
+    if (!values.office || !values.to) throw new Error('Usage: npm run office -- hand-over --office <command code> --to <installation code> [--reason "..."]');
+    handOver(w, values.office, values.to, values.reason ?? 'Office records entered at the hub, handed to the installation that runs the office');
   } else if (cmd === 'roles') {
     for (const r of OFFICE_ROLES) console.log(`${r.code}  ${r.name}\n  ${r.description}\n  ${r.permissions.join(', ')}\n`);
   } else {

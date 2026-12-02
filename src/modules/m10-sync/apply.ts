@@ -87,8 +87,16 @@ export function applyChange(ctx: AppContext, raw: unknown, source: Source): Outc
   if (def.recordClass === 'hub_reference') {
     if (!source.isHub) return { status: 'rejected', code: 'NOT_OWNER', message: `${c.entityType} is hub-owned reference data` };
   } else {
-    if (c.ownerInstallationId !== c.originInstallationId) return { status: 'rejected', code: 'NOT_OWNER', message: 'Origin is not the record owner' };
     if (!source.isHub && c.originInstallationId !== source.installationId) return { status: 'rejected', code: 'NOT_OWNER', message: 'A replica may only send its own records' };
+    // A record already held here may only be changed by its current owner. A change that names another owner is a hand-over
+    // (D79): the owner gives the record away; for a record not seen here yet, only the hub's word is taken for that.
+    const local = def.recordClass === 'owner_mutable'
+      ? db.prepare(`SELECT owner_installation_id FROM ${def.table} WHERE id = ?`).get(c.entityId) as { owner_installation_id: string } | undefined
+      : undefined;
+    if (local && local.owner_installation_id !== c.originInstallationId) return { status: 'rejected', code: 'NOT_OWNER', message: 'Origin is not the record owner' };
+    if (c.ownerInstallationId !== c.originInstallationId && (c.op === 'event' || (!local && !source.isHub))) {
+      return { status: 'rejected', code: 'NOT_OWNER', message: 'Origin is not the record owner' };
+    }
   }
   if ((def.recordClass === 'event') !== (c.op === 'event')) return { status: 'rejected', code: 'VALIDATION_FAILED', message: `Operation ${c.op} does not fit ${def.recordClass}` };
 
